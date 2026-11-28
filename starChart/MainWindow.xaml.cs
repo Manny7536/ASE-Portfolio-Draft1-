@@ -1,7 +1,11 @@
-﻿using System.Windows;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
+using System.Windows.Media.Animation;
 
 namespace starChart;
 
@@ -15,27 +19,38 @@ public partial class MainWindow : Window
     private const double PanStep = 1;
     private const double ZoomStep = 5;
     private const double MaximumPitchDegrees = 89;
+    private const int InitialStarId = 0;
+    private const double FlightDurationSeconds = 4;
+    private const double TargetDistanceParsecs = 5;
+    private const int NearestStarCount = 10;
 
     private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
     private readonly ModelVisual3D starLayer = new();
+    private readonly DustField dustField = new();
+    private TimeSpan? lastDustUpdateTime;
+    private Star? currentStar;
+    private bool isFlying;
 
-    // Keyboard navigation using the window's PreviewKeyDown event, subscribed in
-    // the constructor. Set e.Handled = true only for keys we use.
-    // Left/Right: turn the view (yaw) from the current camera position.
-    // Up/Down: tilt the view (pitch), limited so it never flips over.
-    // W/S/A/D: pan the camera up/down/left/right relative to the current view.
-    // + and - (including numpad): zoom in/out along the look direction.
-    // R: reset the camera to its starting position.
-    // Move the camera setup into ResetCamera() and call it from the constructor.
-    // Always read the CURRENT camera, so keys still work after mouse movement.
-    // Use named constants for step sizes. Add XML documentation.
+    // Opening flight: after the window has loaded, animate the camera from far away
+    // to the initial star, found by the named constant InitialStarId = 0 (Sol).
+    // Add method FlyToStar(Star target) so it can be reused for later flights.
+    // End position: 5 parsecs in front of the star on +Z, looking along -Z.
+    // Use Point3DAnimation with easing, about 4 seconds.
+    // When it completes, set the final camera values and REMOVE the animation
+    // (BeginAnimation with null), so mouse and keyboard control work again.
+    // Ignore navigation keys during a flight. Handle a missing star safely.
+    // Add XML documentation.
 
     /// <summary>Initializes the main window and displays the star catalogue.</summary>
     public MainWindow()
     {
         InitializeComponent();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
+        Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
         Viewport.Children.Add(starLayer);
+        Viewport.Children.Add(dustField.Visual);
+        CompositionTarget.Rendering += CompositionTarget_Rendering;
         try
         {
             string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
@@ -50,11 +65,146 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Updates the dust field using the time since the previous render.</summary>
+    /// <param name="sender">The object that raised the rendering event.</param>
+    /// <param name="e">The rendering event data.</param>
+    private void CompositionTarget_Rendering(object? sender, EventArgs e)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || e is not RenderingEventArgs renderingEventArgs)
+        {
+            return;
+        }
+
+        TimeSpan renderingTime = renderingEventArgs.RenderingTime;
+        if (lastDustUpdateTime is TimeSpan previousTime)
+        {
+            dustField.Update(camera, (renderingTime - previousTime).TotalSeconds);
+        }
+
+        lastDustUpdateTime = renderingTime;
+    }
+
+    /// <summary>Stops receiving render updates when the window closes.</summary>
+    /// <param name="sender">The window that is closing.</param>
+    /// <param name="e">The close event data.</param>
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        CompositionTarget.Rendering -= CompositionTarget_Rendering;
+    }
+
+    /// <summary>Starts the opening flight when the window has loaded.</summary>
+    /// <param name="sender">The window that has loaded.</param>
+    /// <param name="e">The event data.</param>
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        Star? initialStar = loadedStars.FirstOrDefault(star => star.Id == InitialStarId);
+        if (initialStar is not null)
+        {
+            FlyToStar(initialStar);
+        }
+    }
+
+    /// <summary>Animates the camera to a star positioned five parsecs in front of it.</summary>
+    /// <param name="target">The star to fly to.</param>
+    private void FlyToStar(Star target)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || isFlying)
+        {
+            return;
+        }
+
+        Point3D finalPosition = new(target.X, target.Y, target.Z + TargetDistanceParsecs);
+        Vector3D finalLookDirection = new(0, 0, -1);
+        Vector3D finalUpDirection = new(0, 1, 0);
+        Point3DAnimation animation = new()
+        {
+            From = camera.Position,
+            To = finalPosition,
+            Duration = TimeSpan.FromSeconds(FlightDurationSeconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Vector3DAnimation lookAnimation = new()
+        {
+            From = camera.LookDirection,
+            To = finalLookDirection,
+            Duration = animation.Duration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Vector3DAnimation upAnimation = new()
+        {
+            From = camera.UpDirection,
+            To = finalUpDirection,
+            Duration = animation.Duration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+
+        currentStar = target;
+        isFlying = true;
+        animation.Completed += (_, _) =>
+        {
+            camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
+            camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, null);
+            camera.BeginAnimation(PerspectiveCamera.UpDirectionProperty, null);
+            camera.Position = finalPosition;
+            camera.LookDirection = finalLookDirection;
+            camera.UpDirection = finalUpDirection;
+            isFlying = false;
+
+            if (currentStar == target)
+            {
+                UpdateNearestList();
+            }
+        };
+
+        camera.BeginAnimation(PerspectiveCamera.PositionProperty, animation);
+        camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, lookAnimation);
+        camera.BeginAnimation(PerspectiveCamera.UpDirectionProperty, upAnimation);
+    }
+
+    /// <summary>Flies to the selected nearest star.</summary>
+    /// <param name="sender">The nearest-stars list.</param>
+    /// <param name="e">The selection-change event data.</param>
+    private void NearestList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+        {
+            return;
+        }
+
+        FlyToStar(reading.Star);
+    }
+
+    /// <summary>Updates the nearest-stars list for the current star.</summary>
+
+    // Clicking a star: when NearestList selection changes, fly to that
+    // StarReading's Star using FlyToStar, then refresh the list from the new star.
+    // Ignore empty selections and clicks during a flight.
+    // Turn the camera smoothly to the final direction during the flight as well,
+    // so it does not jump at the end (the view may have been rotated).
+    // R must return to a view 5 parsecs in front of currentStar.
+    // Replace the numbers 5 and 10 with named constants. Add XML documentation.
+    private void UpdateNearestList()
+    {
+        IReadOnlyList<StarNavigator.StarReading> readings = currentStar is null
+            ? Array.Empty<StarNavigator.StarReading>()
+            : StarNavigator.FindNearest(currentStar, loadedStars, NearestStarCount)
+                .Select(star => StarNavigator.Measure(currentStar, star))
+                .ToArray();
+
+        NearestList.ItemsSource = readings;
+    }
+
     /// <summary>Handles keyboard navigation of the current camera.</summary>
     /// <param name="sender">The window receiving the keyboard event.</param>
     /// <param name="e">The keyboard event data.</param>
     private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (isFlying)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == System.Windows.Input.Key.R)
         {
             ResetCamera();
@@ -111,10 +261,14 @@ public partial class MainWindow : Window
     /// <summary>Restores the camera to its initial position and orientation.</summary>
     private void ResetCamera()
     {
+        Point3D position = currentStar is null
+            ? new Point3D(0, 0, 50)
+            : new Point3D(currentStar.X, currentStar.Y, currentStar.Z + TargetDistanceParsecs);
+
         Viewport.Camera = new PerspectiveCamera
         {
-            Position = new Point3D(0, 0, 50),
-            LookDirection = new Vector3D(0, 0, -50),
+            Position = position,
+            LookDirection = new Vector3D(0, 0, -1),
             UpDirection = new Vector3D(0, 1, 0),
             FieldOfView = 45
         };
