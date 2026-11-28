@@ -19,15 +19,18 @@ public partial class MainWindow : Window
             string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
             StarCollection collection = StarCollection.Load(filePath);
 
-            Point3DCollection points = new(collection.Stars.Select(star => new Point3D(star.X, star.Y, star.Z)));
-            PointsVisual3D stars = new()
+            foreach (IGrouping<Color, Star> group in collection.Stars.GroupBy(star => GetSpectralColor(star.Spect)))
             {
-                Points = points,
-                Color = Colors.White,
-                Size = 3
-            };
+                PointsVisual3D stars = new()
+                {
+                    Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                    Color = group.Key,
+                    Size = 3
+                };
 
-            Viewport.Children.Add(stars);
+                Viewport.Children.Add(stars);
+            }
+
             Viewport.Camera = new PerspectiveCamera
             {
                 Position = new Point3D(0, 0, 50),
@@ -40,5 +43,40 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>Gets the display colour for a star's spectral classification.</summary>
+    /// <param name="spect">The spectral classification.</param>
+    /// <returns>The colour associated with the spectral class.</returns>
+    private static Color GetSpectralColor(string? spect)
+    {
+        string value = spect?.Trim() ?? string.Empty;
+        if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+        {
+            return Colors.LightCyan;
+        }
+
+        foreach (char character in value)
+        {
+            switch (char.ToUpperInvariant(character))
+            {
+                case 'O':
+                    return Colors.Blue;
+                case 'B':
+                    return Colors.LightBlue;
+                case 'A':
+                    return Colors.White;
+                case 'F':
+                    return Colors.LightYellow;
+                case 'G':
+                    return Colors.Yellow;
+                case 'K':
+                    return Colors.Orange;
+                case 'M':
+                    return Colors.Red;
+            }
+        }
+
+        return Colors.Gray;
     }
 }

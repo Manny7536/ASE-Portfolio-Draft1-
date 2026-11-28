@@ -829,3 +829,72 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 2, Spectral class colours
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt was suggested by Claude, which also reviewed the output. Previous commit: 5565462 (Render stars as points in a 3D viewport).
+Prompt
+// Colour stars by spectral class instead of drawing them all white.
+// Put the colour logic in a new private static method GetSpectralColor(string? spect).
+// Classes: O blue, B light blue, A white, F light yellow, G yellow,
+// K orange, M red. Blank or unknown: gray.
+// The data has prefixes and lowercase values: "sdM4" is M, "dK7" or "k5" is K,
+// "m3" is M. A value starting with capital "D" followed by a letter is a
+// white dwarf: use light cyan. A lowercase "d" prefix is NOT a white dwarf.
+// Group stars by colour and create ONE PointsVisual3D per colour.
+// Remove the old single white PointsVisual3D. Add XML documentation.
+Response (first output, drawing section)
+Point3DCollection points = new(collection.Stars.Select(star => new Point3D(star.X, star.Y, star.Z)));
+foreach (IGrouping<Color, Star> group in collection.Stars.GroupBy(star => GetSpectralColor(star.Spect)))
+{
+    PointsVisual3D stars = new()
+    {
+    Points = points,
+    Color = Colors.White,
+        Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+        Color = group.Key,
+        Size = 3
+    };
+
+    Viewport.Children.Add(stars);
+}
+Response (colour method)
+/// <summary>Gets the display colour for a star's spectral classification.</summary>
+/// <param name="spect">The spectral classification.</param>
+/// <returns>The colour associated with the spectral class.</returns>
+private static Color GetSpectralColor(string? spect)
+{
+    string value = spect?.Trim() ?? string.Empty;
+    if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+    {
+        return Colors.LightCyan;
+    }
+
+    foreach (char character in value)
+    {
+        switch (char.ToUpperInvariant(character))
+        {
+            case 'O': return Colors.Blue;
+            case 'B': return Colors.LightBlue;
+            case 'A': return Colors.White;
+            case 'F': return Colors.LightYellow;
+            case 'G': return Colors.Yellow;
+            case 'K': return Colors.Orange;
+            case 'M': return Colors.Red;
+        }
+    }
+
+    return Colors.Gray;
+}
+The case lines are condensed here onto one line each; the committed file has them on separate lines.
+Changes to the output
+Review found that Points and Color were each assigned twice in the object initializer, which C# does not allow, and that the old white point collection was left behind. The unused points line and the two old assignments were removed.
+Test
+The app ran and showed mostly red and orange points, with some yellow, white or pale and gray points on a black background.
+ 
+AI critique (written by Claude, not by me)
+Grouping by colour creates one visual per colour, which is efficient, and the white dwarf check is correctly made before ignoring letter case. The output however merged old and new code and would not have compiled. The method takes the first class letter found anywhere in the text, so an unusual value such as a bare "g" is shown as class G. Light cyan, light yellow and white are hard to tell apart at this point size, and there is no legend. Colour logic sits in MainWindow and would be easier to test in a separate class.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
