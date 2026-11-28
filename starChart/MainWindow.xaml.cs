@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private const double MaximumPitchDegrees = 89;
     private const int InitialStarId = 0;
     private const double FlightDurationSeconds = 4;
+    private const double TargetDistanceParsecs = 5;
+    private const int NearestStarCount = 10;
 
     private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
     private readonly ModelVisual3D starLayer = new();
@@ -111,12 +113,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        Point3D finalPosition = new(target.X, target.Y, target.Z + 5);
+        Point3D finalPosition = new(target.X, target.Y, target.Z + TargetDistanceParsecs);
+        Vector3D finalLookDirection = new(0, 0, -1);
+        Vector3D finalUpDirection = new(0, 1, 0);
         Point3DAnimation animation = new()
         {
             From = camera.Position,
             To = finalPosition,
             Duration = TimeSpan.FromSeconds(FlightDurationSeconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Vector3DAnimation lookAnimation = new()
+        {
+            From = camera.LookDirection,
+            To = finalLookDirection,
+            Duration = animation.Duration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Vector3DAnimation upAnimation = new()
+        {
+            From = camera.UpDirection,
+            To = finalUpDirection,
+            Duration = animation.Duration,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
 
@@ -125,9 +143,11 @@ public partial class MainWindow : Window
         animation.Completed += (_, _) =>
         {
             camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
+            camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, null);
+            camera.BeginAnimation(PerspectiveCamera.UpDirectionProperty, null);
             camera.Position = finalPosition;
-            camera.LookDirection = new Vector3D(0, 0, -1);
-            camera.UpDirection = new Vector3D(0, 1, 0);
+            camera.LookDirection = finalLookDirection;
+            camera.UpDirection = finalUpDirection;
             isFlying = false;
 
             if (currentStar == target)
@@ -137,14 +157,37 @@ public partial class MainWindow : Window
         };
 
         camera.BeginAnimation(PerspectiveCamera.PositionProperty, animation);
+        camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, lookAnimation);
+        camera.BeginAnimation(PerspectiveCamera.UpDirectionProperty, upAnimation);
+    }
+
+    /// <summary>Flies to the selected nearest star.</summary>
+    /// <param name="sender">The nearest-stars list.</param>
+    /// <param name="e">The selection-change event data.</param>
+    private void NearestList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+        {
+            return;
+        }
+
+        FlyToStar(reading.Star);
     }
 
     /// <summary>Updates the nearest-stars list for the current star.</summary>
+
+    // Clicking a star: when NearestList selection changes, fly to that
+    // StarReading's Star using FlyToStar, then refresh the list from the new star.
+    // Ignore empty selections and clicks during a flight.
+    // Turn the camera smoothly to the final direction during the flight as well,
+    // so it does not jump at the end (the view may have been rotated).
+    // R must return to a view 5 parsecs in front of currentStar.
+    // Replace the numbers 5 and 10 with named constants. Add XML documentation.
     private void UpdateNearestList()
     {
         IReadOnlyList<StarNavigator.StarReading> readings = currentStar is null
             ? Array.Empty<StarNavigator.StarReading>()
-            : StarNavigator.FindNearest(currentStar, loadedStars, 10)
+            : StarNavigator.FindNearest(currentStar, loadedStars, NearestStarCount)
                 .Select(star => StarNavigator.Measure(currentStar, star))
                 .ToArray();
 
@@ -218,10 +261,14 @@ public partial class MainWindow : Window
     /// <summary>Restores the camera to its initial position and orientation.</summary>
     private void ResetCamera()
     {
+        Point3D position = currentStar is null
+            ? new Point3D(0, 0, 50)
+            : new Point3D(currentStar.X, currentStar.Y, currentStar.Z + TargetDistanceParsecs);
+
         Viewport.Camera = new PerspectiveCamera
         {
-            Position = new Point3D(0, 0, 50),
-            LookDirection = new Vector3D(0, 0, -50),
+            Position = position,
+            LookDirection = new Vector3D(0, 0, -1),
             UpDirection = new Vector3D(0, 1, 0),
             FieldOfView = 45
         };

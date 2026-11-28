@@ -31,6 +31,7 @@
                            FontWeight="Bold"
                            Margin="0,0,0,6" />
                 <ListBox x:Name="NearestList"
+                         SelectionChanged="NearestList_SelectionChanged"
                          Background="#202020"
                          Foreground="White"
                          BorderThickness="0">
