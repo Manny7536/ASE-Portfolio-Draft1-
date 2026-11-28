@@ -1420,3 +1420,360 @@ Commit (message and hash)
 ______
 
 
+AI Programming Log: Feature 3, Animate camera to the initial star
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt, chat message and choice of Sol as the start were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompt
+    // Opening flight: after the window has loaded, animate the camera from far away
+    // to the initial star, found by the named constant InitialStarId = 0 (Sol).
+    // Add method FlyToStar(Star target) so it can be reused for later flights.
+    // End position: 5 parsecs in front of the star on +Z, looking along -Z.
+    // Use Point3DAnimation with easing, about 4 seconds.
+    // When it completes, set the final camera values and REMOVE the animation
+    // (BeginAnimation with null), so mouse and keyboard control work again.
+    // Ignore navigation keys during a flight. Handle a missing star safely.
+    // Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Apply the opening flight comments in #MainWindow.xaml.cs. Do not change drawing, filter or key behaviour except as described. Show the complete updated file.
+Response (full file as generated)
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
+
+namespace starChart;
+
+/// <summary>
+/// Interaction logic for MainWindow.xaml
+/// </summary>
+public partial class MainWindow : Window
+
+{
+    private const double RotationStepDegrees = 5;
+    private const double PanStep = 1;
+    private const double ZoomStep = 5;
+    private const double MaximumPitchDegrees = 89;
+    private const int InitialStarId = 0;
+    private const double FlightDurationSeconds = 4;
+
+    private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
+    private readonly ModelVisual3D starLayer = new();
+    private bool isFlying;
+
+    // Opening flight: after the window has loaded, animate the camera from far away
+    // to the initial star, found by the named constant InitialStarId = 0 (Sol).
+    // Add method FlyToStar(Star target) so it can be reused for later flights.
+    // End position: 5 parsecs in front of the star on +Z, looking along -Z.
+    // Use Point3DAnimation with easing, about 4 seconds.
+    // When it completes, set the final camera values and REMOVE the animation
+    // (BeginAnimation with null), so mouse and keyboard control work again.
+    // Ignore navigation keys during a flight. Handle a missing star safely.
+    // Add XML documentation.
+
+    /// <summary>Initializes the main window and displays the star catalogue.</summary>
+    public MainWindow()
+    {
+        InitializeComponent();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
+        Loaded += MainWindow_Loaded;
+        Viewport.Children.Add(starLayer);
+        try
+        {
+            string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+            StarCollection collection = StarCollection.Load(filePath);
+            loadedStars = collection.Stars;
+            DrawStars();
+            ResetCamera();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Starts the opening flight when the window has loaded.</summary>
+    /// <param name="sender">The window that has loaded.</param>
+    /// <param name="e">The event data.</param>
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        Star? initialStar = loadedStars.FirstOrDefault(star => star.Id == InitialStarId);
+        if (initialStar is not null)
+        {
+            FlyToStar(initialStar);
+        }
+    }
+
+    /// <summary>Animates the camera to a star positioned five parsecs in front of it.</summary>
+    /// <param name="target">The star to fly to.</param>
+    private void FlyToStar(Star target)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || isFlying)
+        {
+            return;
+        }
+
+        Point3D finalPosition = new(target.X, target.Y, target.Z + 5);
+        Point3DAnimation animation = new
+        {
+            From = camera.Position,
+            To = finalPosition,
+            Duration = TimeSpan.FromSeconds(FlightDurationSeconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+
+        isFlying = true;
+        animation.Completed += (_, _) =>
+        {
+            camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
+            camera.Position = finalPosition;
+            camera.LookDirection = new Vector3D(0, 0, -1);
+            camera.UpDirection = new Vector3D(0, 1, 0);
+            isFlying = false;
+        };
+
+        camera.BeginAnimation(PerspectiveCamera.PositionProperty, animation);
+    }
+
+    /// <summary>Handles keyboard navigation of the current camera.</summary>
+    /// <param name="sender">The window receiving the keyboard event.</param>
+    /// <param name="e">The keyboard event data.</param>
+    private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (isFlying)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == System.Windows.Input.Key.R)
+        {
+            ResetCamera();
+            e.Handled = true;
+            return;
+        }
+
+        if (Viewport.Camera is not PerspectiveCamera camera)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Left:
+                RotateCamera(camera, RotationStepDegrees, 0);
+                break;
+            case System.Windows.Input.Key.Right:
+                RotateCamera(camera, -RotationStepDegrees, 0);
+                break;
+            case System.Windows.Input.Key.Up:
+                RotateCamera(camera, 0, RotationStepDegrees);
+                break;
+            case System.Windows.Input.Key.Down:
+                RotateCamera(camera, 0, -RotationStepDegrees);
+                break;
+            case System.Windows.Input.Key.W:
+                PanCamera(camera, camera.UpDirection, PanStep);
+                break;
+            case System.Windows.Input.Key.S:
+                PanCamera(camera, camera.UpDirection, -PanStep);
+                break;
+            case System.Windows.Input.Key.A:
+                PanCamera(camera, GetRightDirection(camera), -PanStep);
+                break;
+            case System.Windows.Input.Key.D:
+                PanCamera(camera, GetRightDirection(camera), PanStep);
+                break;
+            case System.Windows.Input.Key.OemPlus:
+            case System.Windows.Input.Key.Add:
+                ZoomCamera(camera, ZoomStep);
+                break;
+            case System.Windows.Input.Key.OemMinus:
+            case System.Windows.Input.Key.Subtract:
+                ZoomCamera(camera, -ZoomStep);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    /// <summary>Restores the camera to its initial position and orientation.</summary>
+    private void ResetCamera()
+    {
+        Viewport.Camera = new PerspectiveCamera
+        {
+            Position = new Point3D(0, 0, 50),
+            LookDirection = new Vector3D(0, 0, -50),
+            UpDirection = new Vector3D(0, 1, 0),
+            FieldOfView = 45
+        };
+    }
+
+    /// <summary>Rotates the current camera around its position.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="yawDegrees">The yaw angle in degrees.</param>
+    /// <param name="pitchDegrees">The pitch angle in degrees.</param>
+    private static void RotateCamera(PerspectiveCamera camera, double yawDegrees, double pitchDegrees)
+    {
+        Vector3D lookDirection = camera.LookDirection;
+        Vector3D upDirection = camera.UpDirection;
+
+        if (yawDegrees != 0)
+        {
+            Quaternion yaw = new(new Vector3D(0, 1, 0), yawDegrees);
+            lookDirection = Rotate(lookDirection, yaw);
+            upDirection = Rotate(upDirection, yaw);
+        }
+
+        if (pitchDegrees != 0)
+        {
+            double currentPitch = Math.Atan2(lookDirection.Y,
+                Math.Sqrt(lookDirection.X * lookDirection.X + lookDirection.Z * lookDirection.Z)) * 180 / Math.PI;
+            double targetPitch = Math.Clamp(currentPitch + pitchDegrees, -MaximumPitchDegrees, MaximumPitchDegrees);
+            double appliedPitch = targetPitch - currentPitch;
+            Vector3D rightDirection = Vector3D.CrossProduct(lookDirection, upDirection);
+            rightDirection.Normalize();
+            Quaternion pitch = new(rightDirection, appliedPitch);
+            lookDirection = Rotate(lookDirection, pitch);
+            upDirection = Rotate(upDirection, pitch);
+        }
+
+        camera.LookDirection = lookDirection;
+        camera.UpDirection = upDirection;
+    }
+
+    /// <summary>Rotates a vector by a quaternion.</summary>
+    /// <param name="vector">The vector to rotate.</param>
+    /// <param name="rotation">The rotation to apply.</param>
+    /// <returns>The rotated vector.</returns>
+    private static Vector3D Rotate(Vector3D vector, Quaternion rotation)
+    {
+        Matrix3D matrix = Matrix3D.Identity;
+        matrix.Rotate(rotation);
+        return matrix.Transform(vector);
+    }
+
+    /// <summary>Pans the current camera in a view-relative direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="direction">The normalized pan direction.</param>
+    /// <param name="distance">The signed distance to pan.</param>
+    private static void PanCamera(PerspectiveCamera camera, Vector3D direction, double distance)
+    {
+        direction.Normalize();
+        camera.Position += direction * distance;
+    }
+
+    /// <summary>Moves the current camera along its look direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="distance">The signed zoom distance.</param>
+    private static void ZoomCamera(PerspectiveCamera camera, double distance)
+    {
+        Vector3D lookDirection = camera.LookDirection;
+        lookDirection.Normalize();
+        camera.Position += lookDirection * distance;
+    }
+
+    /// <summary>Gets the current camera's right direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <returns>A normalized vector pointing to the camera's right.</returns>
+    private static Vector3D GetRightDirection(PerspectiveCamera camera)
+    {
+        Vector3D rightDirection = Vector3D.CrossProduct(camera.LookDirection, camera.UpDirection);
+        rightDirection.Normalize();
+        return rightDirection;
+    }
+
+    /// <summary>Redraws the points and labels using the current name filter.</summary>
+    private void DrawStars()
+    {
+        starLayer.Children.Clear();
+        IEnumerable<Star> stars = ShowUnnamedCheckBox.IsChecked == true
+            ? loadedStars
+            : loadedStars.Where(star => !string.IsNullOrWhiteSpace(star.Proper));
+
+        foreach (IGrouping<Color, Star> group in stars.GroupBy(star => GetSpectralColor(star.Spect)))
+        {
+            PointsVisual3D points = new()
+            {
+                Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                Color = group.Key,
+                Size = 3
+            };
+
+            starLayer.Children.Add(points);
+        }
+
+        AddStarLabels(stars);
+    }
+
+    /// <summary>Redraws the chart when the unnamed-star filter changes.</summary>
+    /// <param name="sender">The control that raised the event.</param>
+    /// <param name="e">The event data.</param>
+    private void ShowUnnamed_Click(object sender, RoutedEventArgs e)
+    {
+        DrawStars();
+    }
+
+    /// <summary>Adds labels for stars that have a proper name.</summary>
+    /// <param name="stars">The stars to consider for labeling.</param>
+    private void AddStarLabels(IEnumerable<Star> stars)
+    {
+        foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+        {
+            BillboardTextVisual3D label = new()
+            {
+                Text = star.DisplayName,
+                Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+                Foreground = Brushes.White,
+                Background = Brushes.Transparent,
+                FontSize = 11
+            };
+
+            starLayer.Children.Add(label);
+        }
+    }
+
+    /// <summary>Gets the display colour for a star's spectral classification.</summary>
+    /// <param name="spect">The spectral classification.</param>
+    /// <returns>The colour associated with the spectral class.</returns>
+    private static Color GetSpectralColor(string? spect)
+    {
+        string value = spect?.Trim() ?? string.Empty;
+        if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+        {
+            return Colors.LightCyan;
+        }
+
+        foreach (char character in value)
+        {
+            switch (char.ToUpperInvariant(character))
+            {
+                case 'O':
+                    return Colors.Blue;
+                case 'B':
+                    return Colors.LightBlue;
+                case 'A':
+                    return Colors.White;
+                case 'F':
+                    return Colors.LightYellow;
+                case 'G':
+                    return Colors.Yellow;
+                case 'K':
+                    return Colors.Orange;
+                case 'M':
+                    return Colors.Red;
+            }
+        }
+
+        return Colors.Gray;
+    }
+}
+Errors found and fixes
+Review found two compile errors before running: using System.Windows.Media.Animation was missing, and "Point3DAnimation animation = new { ... }" created an anonymous type because the brackets after new were missing. The import was added and new was changed to new().
+Test
+Reported result: it works. Notes on what happens after the flight and when dragging during it: ______
+AI critique (written by Claude, not by me)
+FlyToStar is a separate method that can be reused, and it removes the animation on completion so later input is not blocked. The output would not have compiled as given. A missing start star is skipped without telling the user. The camera direction is set only when the flight ends, so a later flight starting from a turned view could jump. Keys are ignored during the flight but mouse input is not explicitly disabled. The offset of 5 parsecs is a bare number.
+My critique (in my own words)
+______
+Commit (message and hash)
+______

@@ -2,6 +2,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
+using System.Windows.Media.Animation;
 
 namespace starChart;
 
@@ -15,26 +16,29 @@ public partial class MainWindow : Window
     private const double PanStep = 1;
     private const double ZoomStep = 5;
     private const double MaximumPitchDegrees = 89;
+    private const int InitialStarId = 0;
+    private const double FlightDurationSeconds = 4;
 
     private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
     private readonly ModelVisual3D starLayer = new();
+    private bool isFlying;
 
-    // Keyboard navigation using the window's PreviewKeyDown event, subscribed in
-    // the constructor. Set e.Handled = true only for keys we use.
-    // Left/Right: turn the view (yaw) from the current camera position.
-    // Up/Down: tilt the view (pitch), limited so it never flips over.
-    // W/S/A/D: pan the camera up/down/left/right relative to the current view.
-    // + and - (including numpad): zoom in/out along the look direction.
-    // R: reset the camera to its starting position.
-    // Move the camera setup into ResetCamera() and call it from the constructor.
-    // Always read the CURRENT camera, so keys still work after mouse movement.
-    // Use named constants for step sizes. Add XML documentation.
+    // Opening flight: after the window has loaded, animate the camera from far away
+    // to the initial star, found by the named constant InitialStarId = 0 (Sol).
+    // Add method FlyToStar(Star target) so it can be reused for later flights.
+    // End position: 5 parsecs in front of the star on +Z, looking along -Z.
+    // Use Point3DAnimation with easing, about 4 seconds.
+    // When it completes, set the final camera values and REMOVE the animation
+    // (BeginAnimation with null), so mouse and keyboard control work again.
+    // Ignore navigation keys during a flight. Handle a missing star safely.
+    // Add XML documentation.
 
     /// <summary>Initializes the main window and displays the star catalogue.</summary>
     public MainWindow()
     {
         InitializeComponent();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
+        Loaded += MainWindow_Loaded;
         Viewport.Children.Add(starLayer);
         try
         {
@@ -50,11 +54,60 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Starts the opening flight when the window has loaded.</summary>
+    /// <param name="sender">The window that has loaded.</param>
+    /// <param name="e">The event data.</param>
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        Star? initialStar = loadedStars.FirstOrDefault(star => star.Id == InitialStarId);
+        if (initialStar is not null)
+        {
+            FlyToStar(initialStar);
+        }
+    }
+
+    /// <summary>Animates the camera to a star positioned five parsecs in front of it.</summary>
+    /// <param name="target">The star to fly to.</param>
+    private void FlyToStar(Star target)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || isFlying)
+        {
+            return;
+        }
+
+        Point3D finalPosition = new(target.X, target.Y, target.Z + 5);
+        Point3DAnimation animation = new()
+        {
+            From = camera.Position,
+            To = finalPosition,
+            Duration = TimeSpan.FromSeconds(FlightDurationSeconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+
+        isFlying = true;
+        animation.Completed += (_, _) =>
+        {
+            camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
+            camera.Position = finalPosition;
+            camera.LookDirection = new Vector3D(0, 0, -1);
+            camera.UpDirection = new Vector3D(0, 1, 0);
+            isFlying = false;
+        };
+
+        camera.BeginAnimation(PerspectiveCamera.PositionProperty, animation);
+    }
+
     /// <summary>Handles keyboard navigation of the current camera.</summary>
     /// <param name="sender">The window receiving the keyboard event.</param>
     /// <param name="e">The keyboard event data.</param>
     private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (isFlying)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == System.Windows.Input.Key.R)
         {
             ResetCamera();
