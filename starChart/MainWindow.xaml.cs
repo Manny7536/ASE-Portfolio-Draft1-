@@ -21,6 +21,8 @@ public partial class MainWindow : Window
 
     private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
     private readonly ModelVisual3D starLayer = new();
+    private readonly DustField dustField = new();
+    private TimeSpan? lastDustUpdateTime;
     private bool isFlying;
 
     // Opening flight: after the window has loaded, animate the camera from far away
@@ -39,7 +41,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
         Viewport.Children.Add(starLayer);
+        Viewport.Children.Add(dustField.Visual);
+        CompositionTarget.Rendering += CompositionTarget_Rendering;
         try
         {
             string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
@@ -52,6 +57,33 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>Updates the dust field using the time since the previous render.</summary>
+    /// <param name="sender">The object that raised the rendering event.</param>
+    /// <param name="e">The rendering event data.</param>
+    private void CompositionTarget_Rendering(object? sender, EventArgs e)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || e is not RenderingEventArgs renderingEventArgs)
+        {
+            return;
+        }
+
+        TimeSpan renderingTime = renderingEventArgs.RenderingTime;
+        if (lastDustUpdateTime is TimeSpan previousTime)
+        {
+            dustField.Update(camera, (renderingTime - previousTime).TotalSeconds);
+        }
+
+        lastDustUpdateTime = renderingTime;
+    }
+
+    /// <summary>Stops receiving render updates when the window closes.</summary>
+    /// <param name="sender">The window that is closing.</param>
+    /// <param name="e">The close event data.</param>
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        CompositionTarget.Rendering -= CompositionTarget_Rendering;
     }
 
     /// <summary>Starts the opening flight when the window has loaded.</summary>

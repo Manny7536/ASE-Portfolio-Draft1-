@@ -1777,3 +1777,159 @@ My critique (in my own words)
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 3, Space dust animation
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt and chat message were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompt (comments in DustField.cs)
+// namespace starChart. Class DustField: slow-moving space dust for HelixToolkit.Wpf.
+// Owns ONE PointsVisual3D (dim gray, size 1) exposed as a read-only Visual property.
+// About 300 particles in a box around the camera.
+// Update(PerspectiveCamera camera, double elapsedSeconds): move particles slowly
+// opposite to the camera's look direction. Recycle a particle to ahead of the
+// camera when it passes behind or leaves the box.
+// Speed must depend on elapsed time, not frame rate. Use named constants.
+// Assign a new Point3DCollection once per update. Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Implement #DustField.cs from its comments. In MainWindow.xaml.cs, create one DustField, add its Visual to Viewport.Children once (not to starLayer), and update it from CompositionTarget.Rendering using the current camera. Unsubscribe when the window closes. Include all using statements. Show both complete files.
+Response: DustField.cs
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
+
+namespace starChart;
+
+/// <summary>Represents a slowly moving field of space dust.</summary>
+public sealed class DustField
+{
+    private const int ParticleCount = 300;
+    private const double BoxHalfSize = 25;
+    private const double ParticleSpeed = 1.5;
+    private const double RecycleDepth = BoxHalfSize * 0.9;
+
+    private readonly Point3D[] particles = new Point3D[ParticleCount];
+    private readonly Random random = new();
+
+    /// <summary>Initializes a dust field centered around the origin.</summary>
+    public DustField()
+    {
+        for (int i = 0; i < particles.Length; i++)
+        {
+            particles[i] = new Point3D(
+                NextCoordinate(),
+                NextCoordinate(),
+                NextCoordinate());
+        }
+
+        Visual = new PointsVisual3D
+        {
+            Points = new Point3DCollection(particles),
+            Color = Colors.DimGray,
+            Size = 1
+        };
+    }
+
+    /// <summary>Gets the single visual containing all dust particles.</summary>
+    public PointsVisual3D Visual { get; }
+
+    /// <summary>
+    /// Moves the particles using elapsed time and recycles particles outside the camera box.
+    /// </summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="elapsedSeconds">The elapsed time since the previous update.</param>
+    public void Update(PerspectiveCamera camera, double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D lookDirection = camera.LookDirection;
+        lookDirection.Normalize();
+        Vector3D rightDirection = Vector3D.CrossProduct(lookDirection, camera.UpDirection);
+        rightDirection.Normalize();
+        Vector3D upDirection = Vector3D.CrossProduct(rightDirection, lookDirection);
+        upDirection.Normalize();
+        Vector3D movement = -lookDirection * (ParticleSpeed * elapsedSeconds);
+
+        for (int i = 0; i < particles.Length; i++)
+        {
+            particles[i] += movement;
+            Vector3D relativePosition = particles[i] - camera.Position;
+            double horizontal = Vector3D.DotProduct(relativePosition, rightDirection);
+            double vertical = Vector3D.DotProduct(relativePosition, upDirection);
+            double depth = Vector3D.DotProduct(relativePosition, lookDirection);
+
+            if (Math.Abs(horizontal) > BoxHalfSize ||
+                Math.Abs(vertical) > BoxHalfSize ||
+                depth < -BoxHalfSize ||
+                depth > BoxHalfSize)
+            {
+                particles[i] = RecycleParticle(camera.Position, lookDirection, rightDirection, upDirection);
+            }
+        }
+
+        Visual.Points = new Point3DCollection(particles);
+    }
+
+    private Point3D RecycleParticle(
+        Point3D cameraPosition,
+        Vector3D lookDirection,
+        Vector3D rightDirection,
+        Vector3D upDirection)
+    {
+        return cameraPosition
+            + lookDirection * RecycleDepth
+            + rightDirection * NextCoordinate()
+            + upDirection * NextCoordinate();
+    }
+
+    private double NextCoordinate()
+    {
+        return (random.NextDouble() * 2 - 1) * BoxHalfSize;
+    }
+}
+Response: additions to MainWindow.xaml.cs
+private readonly DustField dustField = new();
+private TimeSpan? lastDustUpdateTime;
+
+// in the constructor
+Closed += MainWindow_Closed;
+Viewport.Children.Add(dustField.Visual);
+CompositionTarget.Rendering += CompositionTarget_Rendering;
+    /// <summary>Updates the dust field using the time since the previous render.</summary>
+    /// <param name="sender">The object that raised the rendering event.</param>
+    /// <param name="e">The rendering event data.</param>
+    private void CompositionTarget_Rendering(object? sender, EventArgs e)
+    {
+        if (Viewport.Camera is not PerspectiveCamera camera || e is not RenderingEventArgs renderingEventArgs)
+        {
+            return;
+        }
+
+        TimeSpan renderingTime = renderingEventArgs.RenderingTime;
+        if (lastDustUpdateTime is TimeSpan previousTime)
+        {
+            dustField.Update(camera, (renderingTime - previousTime).TotalSeconds);
+        }
+
+        lastDustUpdateTime = renderingTime;
+    }
+
+    /// <summary>Stops receiving render updates when the window closes.</summary>
+    /// <param name="sender">The window that is closing.</param>
+    /// <param name="e">The close event data.</param>
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        CompositionTarget.Rendering -= CompositionTarget_Rendering;
+    }
+Problems found and changes
+Review found that particles leaving the box were all recycled to the same depth, and the camera starts far from where the dust is created, so much of the field could arrive as a flat sheet. This was found by reading the code; behaviour before the change: ______
+RecycleParticle now uses a random depth, particles are recycled once they pass behind the camera (depth < 0) and the unused RecycleDepth constant was to be removed. A stray extra "+" introduced while editing was also to be removed. The particle count was raised from 300 to 2000 to give a denser field; BoxHalfSize stays 25 and speed 1.5.
+Test
+Dust particles appeared. Drift and smoothness with 2000 particles while rotating and zooming: ______
+AI critique (written by Claude, not by me)
+Putting the dust in its own class keeps it apart from the window, and movement based on elapsed time does not depend on frame rate. Unsubscribing on close is good practice. The recycling logic as generated bunched particles at one depth. A new Point3DCollection of 2000 points is created on every frame, which adds work and memory churn. Distances are in parsecs, so the dust is a visual effect and not a realistic scale. The rendering code has no unit test.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
