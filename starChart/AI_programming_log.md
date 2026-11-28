@@ -1933,3 +1933,98 @@ My critique (in my own words)
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 3, List the nearest stars
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompts and chat message were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompts
+// namespace starChart. Static class StarNavigator.
+// FindNearest(Star origin, IEnumerable<Star> stars, int count): return the
+// closest stars to origin, nearest first, using straight-line distance from
+// X, Y, Z. Exclude the origin star itself (compare Id).
+// No UI code. Add XML documentation.
+
+<!-- Right-hand panel, 220 wide, aligned top right: white heading
+     "Nearest stars" and a ListBox named NearestList with a dark background,
+     white text, showing each Star's DisplayName. -->
+Copilot Chat message (correct this if you typed something different): Implement StarNavigator from its comments and the panel from the XAML comment. In MainWindow.xaml.cs keep a currentStar field, add UpdateNearestList() showing the 10 nearest stars from all loaded stars, and call it when a flight completes and currentStar is the target. Do not add clicking yet. Keep helix:DefaultLights. Include all using statements and show complete files.
+Response: StarNavigator.cs
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace starChart;
+
+/// <summary>Provides operations for navigating between stars.</summary>
+public static class StarNavigator
+{
+    /// <summary>Finds the closest stars to an origin star.</summary>
+    /// <param name="origin">The star from which distance is measured.</param>
+    /// <param name="stars">The stars to search.</param>
+    /// <param name="count">The maximum number of stars to return.</param>
+    /// <returns>The nearest stars, ordered from nearest to farthest.</returns>
+    public static IReadOnlyList<Star> FindNearest(Star origin, IEnumerable<Star> stars, int count)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        ArgumentNullException.ThrowIfNull(stars);
+
+        if (count <= 0)
+        {
+            return Array.Empty<Star>();
+        }
+
+        return stars
+            .Where(star => star.Id != origin.Id)
+            .Select(star => new
+            {
+                Star = star,
+                DistanceSquared =
+                    Math.Pow(star.X - origin.X, 2) +
+                    Math.Pow(star.Y - origin.Y, 2) +
+                    Math.Pow(star.Z - origin.Z, 2)
+            })
+            .OrderBy(item => item.DistanceSquared)
+            .Take(count)
+            .Select(item => item.Star)
+            .ToArray();
+    }
+}
+Response: MainWindow.xaml (panel)
+<Border Width="220" HorizontalAlignment="Right" VerticalAlignment="Top"
+        Background="#202020" Margin="10" Padding="8">
+    <StackPanel>
+        <TextBlock Text="Nearest stars" Foreground="White" FontWeight="Bold" Margin="0,0,0,6" />
+        <ListBox x:Name="NearestList" DisplayMemberPath="DisplayName"
+                 Background="#202020" Foreground="White" BorderThickness="0" />
+    </StackPanel>
+</Border>
+Attributes are condensed onto fewer lines here.
+Response: additions to MainWindow.xaml.cs
+private Star? currentStar;
+
+// in FlyToStar, before the animation starts
+currentStar = target;
+// in the Completed handler
+if (currentStar == target)
+{
+    UpdateNearestList();
+}
+
+/// <summary>Updates the nearest-stars list for the current star.</summary>
+private void UpdateNearestList()
+{
+    NearestList.ItemsSource = currentStar is null
+        ? Array.Empty<Star>()
+        : StarNavigator.FindNearest(currentStar, loadedStars, 10);
+}
+Test
+After the opening flight the panel listed ten stars: Proxima Centauri, Toliman, Rigil Kentaurus, Barnard's Star, Wolf 359, Lalande 21185, Gl 65A, Gl 65B, Sirius and Gl 244B. This matched an independent distance calculation from the CSV made by Claude, in the same order. Clicking a name did nothing, which is expected because clicking is a later step.
+ 
+AI critique (written by Claude, not by me)
+The nearest-star logic is in its own class with no user interface code, checks its arguments and compares squared distances, which avoids unnecessary square roots. It sorts the whole catalogue to take ten, which is acceptable for 2,000 stars. The count of 10 is a bare number in MainWindow. The panel is empty until the flight ends. The list shows names without distances, and the labels for Proxima Centauri, Toliman and Rigil Kentaurus overlap in the view.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______

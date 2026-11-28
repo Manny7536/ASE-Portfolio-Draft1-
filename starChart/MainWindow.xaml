@@ -19,5 +19,23 @@
                   HorizontalAlignment="Left"
                   VerticalAlignment="Top"
                   Margin="10" />
+        <Border Width="220"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Background="#202020"
+                Margin="10"
+                Padding="8">
+            <StackPanel>
+                <TextBlock Text="Nearest stars"
+                           Foreground="White"
+                           FontWeight="Bold"
+                           Margin="0,0,0,6" />
+                <ListBox x:Name="NearestList"
+                         DisplayMemberPath="DisplayName"
+                         Background="#202020"
+                         Foreground="White"
+                         BorderThickness="0" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

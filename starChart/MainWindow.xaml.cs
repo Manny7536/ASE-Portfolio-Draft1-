@@ -1,4 +1,7 @@
-﻿using System.Windows;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
@@ -23,6 +26,7 @@ public partial class MainWindow : Window
     private readonly ModelVisual3D starLayer = new();
     private readonly DustField dustField = new();
     private TimeSpan? lastDustUpdateTime;
+    private Star? currentStar;
     private bool isFlying;
 
     // Opening flight: after the window has loaded, animate the camera from far away
@@ -116,6 +120,7 @@ public partial class MainWindow : Window
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
 
+        currentStar = target;
         isFlying = true;
         animation.Completed += (_, _) =>
         {
@@ -124,9 +129,22 @@ public partial class MainWindow : Window
             camera.LookDirection = new Vector3D(0, 0, -1);
             camera.UpDirection = new Vector3D(0, 1, 0);
             isFlying = false;
+
+            if (currentStar == target)
+            {
+                UpdateNearestList();
+            }
         };
 
         camera.BeginAnimation(PerspectiveCamera.PositionProperty, animation);
+    }
+
+    /// <summary>Updates the nearest-stars list for the current star.</summary>
+    private void UpdateNearestList()
+    {
+        NearestList.ItemsSource = currentStar is null
+            ? Array.Empty<Star>()
+            : StarNavigator.FindNearest(currentStar, loadedStars, 10);
     }
 
     /// <summary>Handles keyboard navigation of the current camera.</summary>
