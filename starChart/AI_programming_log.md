@@ -759,3 +759,664 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 2, Render stars as points
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompts were suggested by Claude, which also helped with debugging.
+Prompt 1 (MainWindow.xaml)
+<!-- Add a HelixToolkit.Wpf HelixViewport3D named Viewport that fills the window.
+     Black background, default lights not needed. Add the helix XML namespace. -->
+Response 1
+<Window x:Class="starChart.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:helix="http://helix-toolkit.org/wpf"
+        xmlns:local="clr-namespace:starChart"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="450" Width="800">
+    <Grid>
+
+        <helix:HelixViewport3D x:Name="Viewport" />
+    </Grid>
+</Window>
+Prompt 2 (MainWindow constructor)
+// Load bigstarchart.csv from AppContext.BaseDirectory using StarCollection.Load.
+// Draw all stars in Viewport as ONE HelixToolkit PointsVisual3D, white, size 3.
+// Use each star's X, Y, Z (parsecs).
+// Set a PerspectiveCamera far enough away to see stars within about 21 parsecs,
+// looking at the origin.
+// If loading fails, show a MessageBox with the error.
+// No colours, names or filtering yet. Add XML documentation.
+Response 2 (code added; using System.Windows.Media.Media3D and HelixToolkit.Wpf were present)
+try
+{
+    string filePath = Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+    StarCollection collection = StarCollection.Load(filePath);
+
+    Point3DCollection points = new(collection.Stars.Select(star => new Point3D(star.X, star.Y, star.Z)));
+    PointsVisual3D stars = new()
+    {
+        Points = points,
+        Color = Colors.White,
+        Size = 3
+    };
+
+    Viewport.Children.Add(stars);
+    Viewport.Camera = new PerspectiveCamera
+    {
+        Position = new Point3D(0, 0, 50),
+        LookDirection = new Vector3D(0, 0, -50),
+        UpDirection = new Vector3D(0, 1, 0),
+        FieldOfView = 45
+    };
+}
+catch (Exception exception)
+{
+    MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+}
+Errors and fixes
+The build failed with CS0103, "The name 'Path' does not exist in the current context", because System.IO was not imported. The line was changed to use System.IO.Path.Combine. The app then ran but showed a blank white window, because the viewport had no black background. Background="Black" was added to the HelixViewport3D.
+Screenshot 1: blank white window before the background fix.
+ 
+Screenshot 2 (observed, image not attached): white dots on a black background, one point per star.
+AI critique (written by Claude, not by me)
+Drawing all stars in a single PointsVisual3D is a sensible choice for performance. However, the response used Path without the namespace it needed, and the XAML omitted the black background that the prompt asked for, which made the output look completely empty although the code was running. The requested XML documentation was not added. The camera position is hard-coded rather than based on the data, and loading and drawing are both inside the constructor, which would be clearer as separate methods.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 2, Spectral class colours
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt was suggested by Claude, which also reviewed the output. Previous commit: 5565462 (Render stars as points in a 3D viewport).
+Prompt
+// Colour stars by spectral class instead of drawing them all white.
+// Put the colour logic in a new private static method GetSpectralColor(string? spect).
+// Classes: O blue, B light blue, A white, F light yellow, G yellow,
+// K orange, M red. Blank or unknown: gray.
+// The data has prefixes and lowercase values: "sdM4" is M, "dK7" or "k5" is K,
+// "m3" is M. A value starting with capital "D" followed by a letter is a
+// white dwarf: use light cyan. A lowercase "d" prefix is NOT a white dwarf.
+// Group stars by colour and create ONE PointsVisual3D per colour.
+// Remove the old single white PointsVisual3D. Add XML documentation.
+Response (first output, drawing section)
+Point3DCollection points = new(collection.Stars.Select(star => new Point3D(star.X, star.Y, star.Z)));
+foreach (IGrouping<Color, Star> group in collection.Stars.GroupBy(star => GetSpectralColor(star.Spect)))
+{
+    PointsVisual3D stars = new()
+    {
+    Points = points,
+    Color = Colors.White,
+        Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+        Color = group.Key,
+        Size = 3
+    };
+
+    Viewport.Children.Add(stars);
+}
+Response (colour method)
+/// <summary>Gets the display colour for a star's spectral classification.</summary>
+/// <param name="spect">The spectral classification.</param>
+/// <returns>The colour associated with the spectral class.</returns>
+private static Color GetSpectralColor(string? spect)
+{
+    string value = spect?.Trim() ?? string.Empty;
+    if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+    {
+        return Colors.LightCyan;
+    }
+
+    foreach (char character in value)
+    {
+        switch (char.ToUpperInvariant(character))
+        {
+            case 'O': return Colors.Blue;
+            case 'B': return Colors.LightBlue;
+            case 'A': return Colors.White;
+            case 'F': return Colors.LightYellow;
+            case 'G': return Colors.Yellow;
+            case 'K': return Colors.Orange;
+            case 'M': return Colors.Red;
+        }
+    }
+
+    return Colors.Gray;
+}
+The case lines are condensed here onto one line each; the committed file has them on separate lines.
+Changes to the output
+Review found that Points and Color were each assigned twice in the object initializer, which C# does not allow, and that the old white point collection was left behind. The unused points line and the two old assignments were removed.
+Test
+The app ran and showed mostly red and orange points, with some yellow, white or pale and gray points on a black background.
+ 
+AI critique (written by Claude, not by me)
+Grouping by colour creates one visual per colour, which is efficient, and the white dwarf check is correctly made before ignoring letter case. The output however merged old and new code and would not have compiled. The method takes the first class letter found anywhere in the text, so an unusual value such as a bare "g" is shown as class G. Light cyan, light yellow and white are hard to tell apart at this point size, and there is no legend. Colour logic sits in MainWindow and would be easier to test in a separate class.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
+
+
+
+AI Programming Log: Feature 2, Star names
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt was suggested by Claude, which also helped with debugging. Previous commit: 7261eb1 (Colour stars by spectral class).
+Prompt
+// Label only stars that have a Proper name, using HelixToolkit BillboardTextVisual3D.
+// Put this in a new private method AddStarLabels(IEnumerable<Star> stars).
+// Text: DisplayName. Foreground white, no background, font size 11.
+// Offset each label slightly from its star so it does not cover the point.
+// Call the method once here. Do not change the point drawing or colour code.
+// Add XML documentation.
+Response
+AddStarLabels(collection.Stars);
+
+/// <summary>Adds labels for stars that have a proper name.</summary>
+/// <param name="stars">The stars to consider for labeling.</param>
+private void AddStarLabels(IEnumerable<Star> stars)
+{
+    foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+    {
+        BillboardTextVisual3D label = new()
+        {
+            Text = star.DisplayName,
+            Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+            Foreground = Brushes.White,
+            Background = Brushes.Transparent,
+            FontSize = 11
+        };
+
+        Viewport.Children.Add(label);
+    }
+}
+Problem and fix
+The app ran but no names appeared. The scene had no light, because an earlier XAML prompt suggested by Claude said default lights were not needed. Adding the following in MainWindow.xaml made the labels visible:
+<helix:HelixViewport3D x:Name="Viewport" Background="Black">
+    <helix:DefaultLights />
+</helix:HelixViewport3D>
+Before:
+ 
+After:
+ 
+AI critique (written by Claude, not by me)
+The method is separate, short and only labels stars with proper names, which keeps the view readable. It did not work on its own because the labels depended on lighting that the scene lacked. In the test image the text looks grey rather than pure white, probably because of the lighting. Several labels overlap, for example Wolf 359 with Lalande 21185 and the two Struve 2398 stars, and the text around Proxima Centauri is partly unreadable. The offset of 0.15 and the font size are fixed values that do not adjust with zoom.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 2, Filter stars without proper names
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompts and chat message were suggested by Claude, which also reviewed the output. Previous commit: 78cfd7f (Show names for stars with proper names).
+Prompts
+<!-- Add a CheckBox named ShowUnnamedCheckBox, top left, white text
+     "Show unnamed stars", ticked by default, Click handler ShowUnnamed_Click. -->
+
+// Filter: keep the loaded stars in a private field (load the CSV only once).
+// Keep a private ModelVisual3D named starLayer, added to Viewport.Children once.
+// Add method DrawStars(): clear ONLY starLayer.Children, then add the coloured
+// points and labels to starLayer. Never call Viewport.Children.Clear(), because
+// that removes the lights.
+// If ShowUnnamedCheckBox is unticked, draw only stars with a Proper name.
+// ShowUnnamed_Click calls DrawStars(). Do not reset the camera when filtering.
+// Keep GetSpectralColor unchanged. Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Apply the filter comments in #MainWindow.xaml.cs and the checkbox comment in #MainWindow.xaml. Keep helix:DefaultLights. Show me the complete updated versions of both files.
+Response: MainWindow.xaml.cs
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
+
+namespace starChart;
+
+/// <summary>
+/// Interaction logic for MainWindow.xaml
+/// </summary>
+public partial class MainWindow : Window
+
+{
+    private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
+    private readonly ModelVisual3D starLayer = new();
+
+    /// <summary>Initializes the main window and displays the star catalogue.</summary>
+    public MainWindow()
+    {
+        InitializeComponent();
+        Viewport.Children.Add(starLayer);
+        try
+        {
+            string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+            StarCollection collection = StarCollection.Load(filePath);
+            loadedStars = collection.Stars;
+            DrawStars();
+
+            Viewport.Camera = new PerspectiveCamera
+            {
+                Position = new Point3D(0, 0, 50),
+                LookDirection = new Vector3D(0, 0, -50),
+                UpDirection = new Vector3D(0, 1, 0),
+                FieldOfView = 45
+            };
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Redraws the points and labels using the current name filter.</summary>
+    private void DrawStars()
+    {
+        starLayer.Children.Clear();
+        IEnumerable<Star> stars = ShowUnnamedCheckBox.IsChecked == true
+            ? loadedStars
+            : loadedStars.Where(star => !string.IsNullOrWhiteSpace(star.Proper));
+
+        foreach (IGrouping<Color, Star> group in stars.GroupBy(star => GetSpectralColor(star.Spect)))
+        {
+            PointsVisual3D points = new()
+            {
+                Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                Color = group.Key,
+                Size = 3
+            };
+
+            starLayer.Children.Add(points);
+        }
+
+        AddStarLabels(stars);
+    }
+
+    /// <summary>Redraws the chart when the unnamed-star filter changes.</summary>
+    /// <param name="sender">The control that raised the event.</param>
+    /// <param name="e">The event data.</param>
+    private void ShowUnnamed_Click(object sender, RoutedEventArgs e)
+    {
+        DrawStars();
+    }
+
+    /// <summary>Adds labels for stars that have a proper name.</summary>
+    /// <param name="stars">The stars to consider for labeling.</param>
+    private void AddStarLabels(IEnumerable<Star> stars)
+    {
+        foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+        {
+            BillboardTextVisual3D label = new()
+            {
+                Text = star.DisplayName,
+                Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+                Foreground = Brushes.White,
+                Background = Brushes.Transparent,
+                FontSize = 11
+            };
+
+            starLayer.Children.Add(label);
+        }
+    }
+
+    /// <summary>Gets the display colour for a star's spectral classification.</summary>
+    /// <param name="spect">The spectral classification.</param>
+    /// <returns>The colour associated with the spectral class.</returns>
+    private static Color GetSpectralColor(string? spect)
+    {
+        string value = spect?.Trim() ?? string.Empty;
+        if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+        {
+            return Colors.LightCyan;
+        }
+
+        foreach (char character in value)
+        {
+            switch (char.ToUpperInvariant(character))
+            {
+                case 'O':
+                    return Colors.Blue;
+                case 'B':
+                    return Colors.LightBlue;
+                case 'A':
+                    return Colors.White;
+                case 'F':
+                    return Colors.LightYellow;
+                case 'G':
+                    return Colors.Yellow;
+                case 'K':
+                    return Colors.Orange;
+                case 'M':
+                    return Colors.Red;
+            }
+        }
+
+        return Colors.Gray;
+    }
+}
+Response: MainWindow.xaml (checkbox)
+<CheckBox x:Name="ShowUnnamedCheckBox"
+          Content="Show unnamed stars"
+          Foreground="White"
+          IsChecked="True"
+          Click="ShowUnnamed_Click"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Top"
+          Margin="10" />
+Test
+With the box ticked, all stars and the name labels were shown. With it unticked, only the named stars and their labels remained.
+Ticked:
+ 
+Unticked:
+ 
+Ticking again restores all stars and keeps the camera view: ______
+AI critique (written by Claude, not by me)
+The CSV is loaded once and only the star layer is cleared, so the lights and camera are not disturbed. The filter hides every star without a proper name, including stars that have catalogue designations or belong to multiple systems. Each click rebuilds all points and labels. Labels overlap heavily in places, such as the pair near the left edge and the group below the centre, and several cover their own star. Loading, drawing, filtering and colour selection all remain in MainWindow, which makes testing difficult.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+AI Programming Log: Feature 2, Mouse and keyboard navigation
+Date: 28 to 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt and chat message were suggested by Claude, which also helped with debugging. Previous commit: 6958728 (Filter stars without proper names).
+Prompt
+    // Keyboard navigation using the window's PreviewKeyDown event, subscribed in
+    // the constructor. Set e.Handled = true only for keys we use.
+    // Left/Right: turn the view (yaw) from the current camera position.
+    // Up/Down: tilt the view (pitch), limited so it never flips over.
+    // W/S/A/D: pan the camera up/down/left/right relative to the current view.
+    // + and - (including numpad): zoom in/out along the look direction.
+    // R: reset the camera to its starting position.
+    // Move the camera setup into ResetCamera() and call it from the constructor.
+    // Always read the CURRENT camera, so keys still work after mouse movement.
+    // Use named constants for step sizes. Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Apply the keyboard navigation comments in #MainWindow.xaml.cs. Do not change the drawing or filter code. Show the complete updated file.
+Response (full file as generated)
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
+
+namespace starChart;
+
+/// <summary>
+/// Interaction logic for MainWindow.xaml
+/// </summary>
+public partial class MainWindow : Window
+
+{
+    private const double RotationStepDegrees = 5;
+    private const double PanStep = 1;
+    private const double ZoomStep = 5;
+    private const double MaximumPitchDegrees = 89;
+
+    private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
+    private readonly ModelVisual3D starLayer = new();
+
+    // Keyboard navigation using the window's PreviewKeyDown event, subscribed in
+    // the constructor. Set e.Handled = true only for keys we use.
+    // Left/Right: turn the view (yaw) from the current camera position.
+    // Up/Down: tilt the view (pitch), limited so it never flips over.
+    // W/S/A/D: pan the camera up/down/left/right relative to the current view.
+    // + and - (including numpad): zoom in/out along the look direction.
+    // R: reset the camera to its starting position.
+    // Move the camera setup into ResetCamera() and call it from the constructor.
+    // Always read the CURRENT camera, so keys still work after mouse movement.
+    // Use named constants for step sizes. Add XML documentation.
+
+    /// <summary>Initializes the main window and displays the star catalogue.</summary>
+    public MainWindow()
+    {
+        InitializeComponent();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
+        Viewport.Children.Add(starLayer);
+        try
+        {
+            string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+            StarCollection collection = StarCollection.Load(filePath);
+            loadedStars = collection.Stars;
+            DrawStars();
+            ResetCamera();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Handles keyboard navigation of the current camera.</summary>
+    /// <param name="sender">The window receiving the keyboard event.</param>
+    /// <param name="e">The keyboard event data.</param>
+    private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.R)
+        {
+            ResetCamera();
+            e.Handled = true;
+            return;
+        }
+
+        if (Viewport.Camera is not PerspectiveCamera camera)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Left:
+                RotateCamera(camera, RotationStepDegrees, 0);
+                break;
+            case System.Windows.Input.Key.Right:
+                RotateCamera(camera, -RotationStepDegrees, 0);
+                break;
+            case System.Windows.Input.Key.Up:
+                RotateCamera(camera, 0, RotationStepDegrees);
+                break;
+            case System.Windows.Input.Key.Down:
+                RotateCamera(camera, 0, -RotationStepDegrees);
+                break;
+            case System.Windows.Input.Key.W:
+                PanCamera(camera, camera.UpDirection, PanStep);
+                break;
+            case System.Windows.Input.Key.S:
+                PanCamera(camera, camera.UpDirection, -PanStep);
+                break;
+            case System.Windows.Input.Key.A:
+                PanCamera(camera, GetRightDirection(camera), -PanStep);
+                break;
+            case System.Windows.Input.Key.D:
+                PanCamera(camera, GetRightDirection(camera), PanStep);
+                break;
+            case System.Windows.Input.Key.OemPlus:
+            case System.Windows.Input.Key.Add:
+                ZoomCamera(camera, ZoomStep);
+                break;
+            case System.Windows.Input.Key.OemMinus:
+            case System.Windows.Input.Key.Subtract:
+                ZoomCamera(camera, -ZoomStep);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    /// <summary>Restores the camera to its initial position and orientation.</summary>
+    private void ResetCamera()
+    {
+        Viewport.Camera = new PerspectiveCamera
+        {
+            Position = new Point3D(0, 0, 50),
+            LookDirection = new Vector3D(0, 0, -50),
+            UpDirection = new Vector3D(0, 1, 0),
+            FieldOfView = 45
+        };
+    }
+
+    /// <summary>Rotates the current camera around its position.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="yawDegrees">The yaw angle in degrees.</param>
+    /// <param name="pitchDegrees">The pitch angle in degrees.</param>
+    private static void RotateCamera(PerspectiveCamera camera, double yawDegrees, double pitchDegrees)
+    {
+        Vector3D lookDirection = camera.LookDirection;
+        Vector3D upDirection = camera.UpDirection;
+
+        if (yawDegrees != 0)
+        {
+            Quaternion yaw = new(new Vector3D(0, 1, 0), yawDegrees);
+            lookDirection = Vector3D.Transform(lookDirection, yaw);
+            upDirection = Vector3D.Transform(upDirection, yaw);
+        }
+
+        if (pitchDegrees != 0)
+        {
+            double currentPitch = Math.Atan2(lookDirection.Y,
+                Math.Sqrt(lookDirection.X * lookDirection.X + lookDirection.Z * lookDirection.Z)) * 180 / Math.PI;
+            double targetPitch = Math.Clamp(currentPitch + pitchDegrees, -MaximumPitchDegrees, MaximumPitchDegrees);
+            double appliedPitch = targetPitch - currentPitch;
+            Vector3D rightDirection = Vector3D.CrossProduct(lookDirection, upDirection);
+            rightDirection.Normalize();
+            Quaternion pitch = new(rightDirection, appliedPitch);
+            lookDirection = Vector3D.Transform(lookDirection, pitch);
+            upDirection = Vector3D.Transform(upDirection, pitch);
+        }
+
+        camera.LookDirection = lookDirection;
+        camera.UpDirection = upDirection;
+    }
+
+    /// <summary>Pans the current camera in a view-relative direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="direction">The normalized pan direction.</param>
+    /// <param name="distance">The signed distance to pan.</param>
+    private static void PanCamera(PerspectiveCamera camera, Vector3D direction, double distance)
+    {
+        direction.Normalize();
+        camera.Position += direction * distance;
+    }
+
+    /// <summary>Moves the current camera along its look direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <param name="distance">The signed zoom distance.</param>
+    private static void ZoomCamera(PerspectiveCamera camera, double distance)
+    {
+        Vector3D lookDirection = camera.LookDirection;
+        lookDirection.Normalize();
+        camera.Position += lookDirection * distance;
+    }
+
+    /// <summary>Gets the current camera's right direction.</summary>
+    /// <param name="camera">The current perspective camera.</param>
+    /// <returns>A normalized vector pointing to the camera's right.</returns>
+    private static Vector3D GetRightDirection(PerspectiveCamera camera)
+    {
+        Vector3D rightDirection = Vector3D.CrossProduct(camera.LookDirection, camera.UpDirection);
+        rightDirection.Normalize();
+        return rightDirection;
+    }
+
+    /// <summary>Redraws the points and labels using the current name filter.</summary>
+    private void DrawStars()
+    {
+        starLayer.Children.Clear();
+        IEnumerable<Star> stars = ShowUnnamedCheckBox.IsChecked == true
+            ? loadedStars
+            : loadedStars.Where(star => !string.IsNullOrWhiteSpace(star.Proper));
+
+        foreach (IGrouping<Color, Star> group in stars.GroupBy(star => GetSpectralColor(star.Spect)))
+        {
+            PointsVisual3D points = new()
+            {
+                Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                Color = group.Key,
+                Size = 3
+            };
+
+            starLayer.Children.Add(points);
+        }
+
+        AddStarLabels(stars);
+    }
+
+    /// <summary>Redraws the chart when the unnamed-star filter changes.</summary>
+    /// <param name="sender">The control that raised the event.</param>
+    /// <param name="e">The event data.</param>
+    private void ShowUnnamed_Click(object sender, RoutedEventArgs e)
+    {
+        DrawStars();
+    }
+
+    /// <summary>Adds labels for stars that have a proper name.</summary>
+    /// <param name="stars">The stars to consider for labeling.</param>
+    private void AddStarLabels(IEnumerable<Star> stars)
+    {
+        foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+        {
+            BillboardTextVisual3D label = new()
+            {
+                Text = star.DisplayName,
+                Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+                Foreground = Brushes.White,
+                Background = Brushes.Transparent,
+                FontSize = 11
+            };
+
+            starLayer.Children.Add(label);
+        }
+    }
+
+    /// <summary>Gets the display colour for a star's spectral classification.</summary>
+    /// <param name="spect">The spectral classification.</param>
+    /// <returns>The colour associated with the spectral class.</returns>
+    private static Color GetSpectralColor(string? spect)
+    {
+        string value = spect?.Trim() ?? string.Empty;
+        if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+        {
+            return Colors.LightCyan;
+        }
+
+        foreach (char character in value)
+        {
+            switch (char.ToUpperInvariant(character))
+            {
+                case 'O':
+                    return Colors.Blue;
+                case 'B':
+                    return Colors.LightBlue;
+                case 'A':
+                    return Colors.White;
+                case 'F':
+                    return Colors.LightYellow;
+                case 'G':
+                    return Colors.Yellow;
+                case 'K':
+                    return Colors.Orange;
+                case 'M':
+                    return Colors.Red;
+            }
+        }
+
+        return Colors.Gray;
+    }
+}
+Errors and fixes
+Review found that the generated code called Vector3D.Transform, which WPF's Vector3D does not provide. Claude suggested a Rotate helper using Matrix3D and replacing the four calls. While applying this by hand, the build failed with CS1513 "} expected" at line 164, caused by a stray full stop after a semicolon. The four calls had also been written as Vector3D.Rotate instead of Rotate. Both were corrected and the build succeeded.
+private static Vector3D Rotate(Vector3D vector, Quaternion rotation)
+{
+    Matrix3D matrix = Matrix3D.Identity;
+    matrix.Rotate(rotation);
+    return matrix.Transform(vector);
+}
+Test
+Reported result: all the keys, including the arrow keys, worked. Right-drag and middle-drag also worked.
+What right-drag does: ______    What middle-drag does: ______    What the scroll wheel does: ______
+AI critique (written by Claude, not by me)
+The key handling is split into small methods for rotating, panning and zooming, uses named step constants and always reads the current camera. The rotation code would not have compiled because it used a method that does not exist on this type. Zooming moves the camera a fixed distance, so repeated presses can pass through the target and leave the stars behind. Turning always uses the world vertical axis, which may feel odd after the mouse has rolled or tilted the view. The camera starting values are written directly in ResetCamera, and MainWindow now holds loading, drawing, filtering and navigation, so it should be split into separate classes.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
+
+
