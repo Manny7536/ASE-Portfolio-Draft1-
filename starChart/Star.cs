@@ -20,8 +20,63 @@ public class Star
     /// <summary>Gets or sets the star's proper name, when available.</summary>
     public string? Proper { get; set; }
 
-    /// <summary>Gets a name suitable for displaying the star.</summary>
-    public string DisplayName => string.IsNullOrWhiteSpace(Proper) ? $"Star {Id}" : Proper;
+    // DisplayName: use the first available value in this order:
+    // 1. Proper
+    // 2. Bayer + space + Con (only if both exist), e.g. "Eps Eri"
+    // 3. Flam + space + Con (only if both exist), e.g. "40 Eri"
+    // 4. Gl
+    // 5. "HD " + Hd
+    // 6. "HIP " + Hip
+    // 7. "Star " + Id
+    // Treat blank strings as missing. Show Bayer "Alp-2" as "Alp2".
+    // Do not modify any other member. Add XML documentation.
+    /// <summary>Gets the first available name for displaying the star.</summary>
+    public string DisplayName
+    {
+        get
+        {
+            string? proper = Clean(Proper);
+            if (proper is not null)
+            {
+                return proper;
+            }
+
+            string? bayer = Clean(Bayer)?.Replace("-", string.Empty, StringComparison.Ordinal);
+            string? constellation = Clean(Con);
+            if (bayer is not null && constellation is not null)
+            {
+                return $"{bayer} {constellation}";
+            }
+
+            if (Flam is not null && constellation is not null)
+            {
+                return $"{Flam} {constellation}";
+            }
+
+            string? gliese = Clean(Gl);
+            if (gliese is not null)
+            {
+                return gliese;
+            }
+
+            if (Hd is not null)
+            {
+                return $"HD {Hd}";
+            }
+
+            if (Hip is not null)
+            {
+                return $"HIP {Hip}";
+            }
+
+            return $"Star {Id}";
+        }
+    }
+
+    private static string? Clean(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     /// <summary>Gets or sets the x-coordinate in parsecs.</summary>
     public double X { get; set; }

@@ -104,3 +104,658 @@ ______
 Commit (message and hash)
 ______
 
+
+AI Programming Log: Feature 1, StarCollection
+Date: 28 November 2026, between about 19:46 and 20:12 (Nepal time). Code generation tool and model: ______. Planning, prompt wording, review and debugging help came from Claude.
+Attempt 1
+Prompt (confirm this is what you used): ______
+Comment prompts suggested by Claude beforehand:
+// StarCollection: loads stars from a CSV file and exposes them read-only.
+// Load method: takes a file path. If the file is missing, throw a clear exception.
+// Read the header row and find columns by name, not by fixed position.
+// Parse numbers with CultureInfo.InvariantCulture.
+// Blank optional values become null.
+// Skip rows with an invalid id or position, and count how many were skipped.
+// Add XML documentation to every public member.
+Full response:
+using System.Globalization;
+using System.Text;
+
+namespace starChart;
+
+/// <summary>
+/// Represents a star loaded from a CSV file.
+/// </summary>
+public sealed class Star
+{
+    /// <summary>
+    /// Initializes a star.
+    /// </summary>
+    /// <param name="id">The star identifier.</param>
+    /// <param name="x">The X coordinate.</param>
+    /// <param name="y">The Y coordinate.</param>
+    /// <param name="z">The Z coordinate.</param>
+    /// <param name="magnitude">The optional apparent magnitude.</param>
+    /// <param name="name">The optional star name.</param>
+    public Star(
+        int id,
+        double x,
+        double y,
+        double z,
+        double? magnitude = null,
+        string? name = null)
+    {
+        Id = id;
+        X = x;
+        Y = y;
+        Z = z;
+        Magnitude = magnitude;
+        Name = name;
+    }
+
+    /// <summary>
+    /// Gets the star identifier.
+    /// </summary>
+    public int Id { get; }
+
+    /// <summary>
+    /// Gets the X coordinate.
+    /// </summary>
+    public double X { get; }
+
+    /// <summary>
+    /// Gets the Y coordinate.
+    /// </summary>
+    public double Y { get; }
+
+    /// <summary>
+    /// Gets the Z coordinate.
+    /// </summary>
+    public double Z { get; }
+
+    /// <summary>
+    /// Gets the optional apparent magnitude.
+    /// </summary>
+    public double? Magnitude { get; }
+
+    /// <summary>
+    /// Gets the optional star name.
+    /// </summary>
+    public string? Name { get; }
+}
+
+/// <summary>
+/// Loads stars from a CSV file and exposes them as a read-only collection.
+/// </summary>
+public sealed class StarCollection
+{
+    private StarCollection(IReadOnlyList<Star> stars, int skippedRows)
+    {
+        Stars = stars;
+        SkippedRows = skippedRows;
+    }
+
+    /// <summary>
+    /// Loads stars from the specified CSV file.
+    /// </summary>
+    /// <param name="filePath">The path to the CSV file.</param>
+    /// <returns>A collection containing the valid stars in the file.</returns>
+    /// <exception cref="FileNotFoundException">
+    /// Thrown when the specified file does not exist.
+    /// </exception>
+    /// <exception cref="FormatException">
+    /// Thrown when the CSV header is missing a required column.
+    /// </exception>
+    public static StarCollection Load(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        if (!File.Exists(filePath))
+        {
+            throw new FileNotFoundException(
+                $"The star CSV file could not be found: {filePath}",
+                filePath);
+        }
+
+        using StreamReader reader = new(filePath);
+        string? headerLine = reader.ReadLine();
+
+        if (headerLine is null)
+        {
+            throw new FormatException("The star CSV file does not contain a header row.");
+        }
+
+        List<string> headers = ParseCsvLine(headerLine)
+            .Select(NormalizeHeader)
+            .ToList();
+
+        int idIndex = FindRequiredColumn(headers, "id");
+        int xIndex = FindRequiredColumn(headers, "x");
+        int yIndex = FindRequiredColumn(headers, "y");
+        int zIndex = FindRequiredColumn(headers, "z");
+        int magnitudeIndex = FindOptionalColumn(headers, "magnitude");
+        int nameIndex = FindOptionalColumn(headers, "name");
+
+        List<Star> stars = [];
+        int skippedRows = 0;
+
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            List<string> values = ParseCsvLine(line);
+
+            if (!TryGetValue(values, idIndex, out string? idText) ||
+                !int.TryParse(
+                    idText,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int id) ||
+                !TryParsePosition(values, xIndex, out double x) ||
+                !TryParsePosition(values, yIndex, out double y) ||
+                !TryParsePosition(values, zIndex, out double z))
+            {
+                skippedRows++;
+                continue;
+            }
+
+            double? magnitude = ParseOptionalDouble(values, magnitudeIndex);
+            string? name = GetOptionalValue(values, nameIndex);
+
+            stars.Add(new Star(id, x, y, z, magnitude, name));
+        }
+
+        return new StarCollection(stars.AsReadOnly(), skippedRows);
+    }
+
+    /// <summary>
+    /// Gets the valid stars loaded from the CSV file.
+    /// </summary>
+    public IReadOnlyList<Star> Stars { get; }
+
+    /// <summary>
+    /// Gets the number of rows skipped because of an invalid identifier or position.
+    /// </summary>
+    public int SkippedRows { get; }
+
+    private static int FindRequiredColumn(IReadOnlyList<string> headers, string name)
+    {
+        int index = FindOptionalColumn(headers, name);
+
+        if (index < 0)
+        {
+            throw new FormatException($"The CSV header is missing the required '{name}' column.");
+        }
+
+        return index;
+    }
+
+    private static int FindOptionalColumn(IReadOnlyList<string> headers, string name)
+    {
+        return headers
+            .Select((header, index) => new { header, index })
+            .FirstOrDefault(item => item.header.Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?.index ?? -1;
+    }
+
+    private static bool TryParsePosition(
+        IReadOnlyList<string> values,
+        int index,
+        out double result)
+    {
+        if (!TryGetValue(values, index, out string? value) ||
+            !double.TryParse(
+                value,
+                NumberStyles.Float | NumberStyles.AllowThousands,
+                CultureInfo.InvariantCulture,
+                out result) ||
+            !double.IsFinite(result))
+        {
+            result = 0;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static double? ParseOptionalDouble(
+        IReadOnlyList<string> values,
+        int index)
+    {
+        if (!TryGetValue(values, index, out string? value) ||
+            string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return double.TryParse(
+            value,
+            NumberStyles.Float | NumberStyles.AllowThousands,
+            CultureInfo.InvariantCulture,
+            out double result)
+            ? result
+            : null;
+    }
+
+    private static string? GetOptionalValue(
+        IReadOnlyList<string> values,
+        int index)
+    {
+        return TryGetValue(values, index, out string? value) &&
+               !string.IsNullOrWhiteSpace(value)
+            ? value
+            : null;
+    }
+
+    private static bool TryGetValue(
+        IReadOnlyList<string> values,
+        int index,
+        out string value)
+    {
+        if (index >= 0 && index < values.Count)
+        {
+            value = values[index].Trim();
+            return true;
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    private static string NormalizeHeader(string value)
+    {
+        return value.Trim().TrimStart('\uFEFF').ToLowerInvariant();
+    }
+
+    private static List<string> ParseCsvLine(string line)
+    {
+        List<string> fields = [];
+        StringBuilder field = new();
+        bool insideQuotes = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char character = line[i];
+
+            if (character == '"')
+            {
+                if (insideQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    field.Append('"');
+                    i++;
+                }
+                else
+                {
+                    insideQuotes = !insideQuotes;
+                }
+            }
+            else if (character == ',' && !insideQuotes)
+            {
+                fields.Add(field.ToString());
+                field.Clear();
+            }
+            else
+            {
+                field.Append(character);
+            }
+        }
+
+        fields.Add(field.ToString());
+        return fields;
+    }
+}
+Claude's review: rejected. It declared a second Star class, looked for columns called magnitude and name instead of mag and proper, left most star data unread and was likely missing using System.IO.
+Attempt 2
+Prompt: Claude suggested the following. The generated file shows only the first three lines, followed by different comments, so record exactly what you typed and who wrote the other comments: ______
+// Use the existing Star class in Star.cs. Do NOT declare another Star class.
+// Add using System.IO.
+// Create each Star with an object initializer.
+// Required columns: id, x, y, z, dist, mag, absmag, lum.
+// Optional columns: hip, hd, gl, proper, spect, ci, bayer, flam, con, comp_primary.
+// Match these exact CSV column names. Do not rename or invent columns.
+// Blank optional values become null. Skip and count invalid rows.
+Full response:
+using System.Collections;
+using System.Globalization;
+using System.IO;
+
+namespace starChart;
+
+// StarCollection: loads stars from a CSV file and exposes them read-only.
+// Throw a clear exception if the file is missing.
+// Find columns by header name and parse numbers with InvariantCulture.
+
+// Each row in the CSV file represents one star.
+// Column names are matched without regard to case or surrounding whitespace.
+// Numeric values are parsed using InvariantCulture.
+// Quoted CSV fields and escaped quotes are supported.
+// The source file is read once when the collection is created.
+// The collection cannot be modified after it has been loaded.
+// Star values are exposed through a read-only dictionary.
+
+public sealed class StarCollection : IReadOnlyList<StarCollection.Star>
+{
+    private readonly List<Star> stars;
+
+    public StarCollection(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            throw new ArgumentException("A CSV file path is required.", nameof(filePath));
+        }
+
+        if (!File.Exists(filePath))
+        {
+            throw new FileNotFoundException($"The star CSV file was not found: {filePath}", filePath);
+        }
+
+        using StreamReader reader = new(filePath);
+        string? headerLine = reader.ReadLine();
+
+        if (string.IsNullOrWhiteSpace(headerLine))
+        {
+            throw new InvalidDataException("The star CSV file does not contain a header row.");
+        }
+
+        string[] headers = ParseCsvLine(headerLine)
+            .Select(header => header.Trim().TrimStart('\uFEFF'))
+            .ToArray();
+
+        if (headers.Length == 0 || headers.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new InvalidDataException("The star CSV file contains an invalid header row.");
+        }
+
+        var headerIndexes = headers
+            .Select((header, index) => new { header, index })
+            .ToDictionary(
+                item => item.header,
+                item => item.index,
+                StringComparer.OrdinalIgnoreCase);
+
+        stars = new List<Star>();
+
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            string[] fields = ParseCsvLine(line);
+            var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < headers.Length; i++)
+            {
+                string value = i < fields.Length ? fields[i].Trim() : string.Empty;
+
+                values[headers[i]] = double.TryParse(
+                    value,
+                    NumberStyles.Float | NumberStyles.AllowThousands,
+                    CultureInfo.InvariantCulture,
+                    out double number)
+                    ? number
+                    : value;
+            }
+
+            stars.Add(new Star(values));
+        }
+
+        HeaderIndexes = headerIndexes;
+    }
+
+    public IReadOnlyDictionary<string, int> HeaderIndexes { get; }
+
+    public int Count => stars.Count;
+
+    public Star this[int index] => stars[index];
+
+    public IEnumerator<Star> GetEnumerator() => stars.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    private static string[] ParseCsvLine(string line)
+    {
+        var fields = new List<string>();
+        var field = new StringBuilder();
+        bool insideQuotes = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char character = line[i];
+
+            if (character == '"')
+            {
+                if (insideQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    field.Append('"');
+                    i++;
+                }
+                else
+                {
+                    insideQuotes = !insideQuotes;
+                }
+            }
+            else if (character == ',' && !insideQuotes)
+            {
+                fields.Add(field.ToString());
+                field.Clear();
+            }
+            else
+            {
+                field.Append(character);
+            }
+        }
+
+        fields.Add(field.ToString());
+        return fields.ToArray();
+    }
+
+    public sealed class Star
+    {
+        private readonly IReadOnlyDictionary<string, object?> values;
+
+        internal Star(IDictionary<string, object?> values)
+        {
+            this.values = new Dictionary<string, object?>(
+                values,
+                StringComparer.OrdinalIgnoreCase);
+        }
+
+        public IReadOnlyDictionary<string, object?> Values => values;
+
+        public object? this[string columnName] =>
+            values.TryGetValue(columnName, out object? value)
+                ? value
+                : throw new KeyNotFoundException($"Column '{columnName}' was not found.");
+
+        public bool TryGetValue(string columnName, out object? value) =>
+            values.TryGetValue(columnName, out value);
+    }
+}
+Claude's review: rejected. It nested another Star class that stored values in a dictionary, ignored Star.cs, did not validate or count bad rows and was missing using System.Text. The file was shared a second time unchanged, and the tool proposed a PowerShell command to reset it.
+Attempt 3
+The file was reset with: Set-Content starChart\StarCollection.cs "namespace starChart;" -Encoding utf8
+Prompt suggested by Claude (record any changes you made): ______
+Using the existing Star class in #Star.cs, write StarCollection.cs in namespace starChart. Do not declare any class named Star, and do not use dictionaries to represent a star. Provide public static StarCollection Load(string filePath), IReadOnlyList<Star> Stars and int SkippedRows. Create each Star with an object initializer that sets Id, Hip, Hd, Gl, Proper, X, Y, Z, Dist, Mag, Absmag, Spect, Ci, Lum, Bayer, Flam, Con and CompPrimary. CSV columns have the same names in lowercase, except CompPrimary is comp_primary. Skip and count rows with invalid id, x, y, z, dist, mag, absmag or lum. Blank optional values become null. Use InvariantCulture. Include any required using statements and XML comments.
+Full response:
+using System.Globalization;
+using System.Text;
+
+namespace starChart;
+
+/// <summary>Loads stars from an HYG-style CSV file.</summary>
+public sealed class StarCollection
+{
+    private readonly List<Star> stars;
+
+    private StarCollection(List<Star> stars, int skippedRows)
+    {
+        this.stars = stars;
+        SkippedRows = skippedRows;
+    }
+
+    /// <summary>Gets the stars successfully read from the source file.</summary>
+    public IReadOnlyList<Star> Stars => stars;
+
+    /// <summary>Gets the number of rows skipped because a required value was invalid.</summary>
+    public int SkippedRows { get; }
+
+    /// <summary>Loads a star collection from a CSV file.</summary>
+    /// <param name="filePath">The path to the star catalogue CSV file.</param>
+    /// <returns>A collection containing the valid stars in the file.</returns>
+    public static StarCollection Load(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("A CSV file path is required.", nameof(filePath));
+        if (!File.Exists(filePath)) throw new FileNotFoundException($"The star CSV file was not found: {filePath}", filePath);
+        using StreamReader reader = new(filePath);
+        string? headerLine = reader.ReadLine();
+        if (string.IsNullOrWhiteSpace(headerLine)) throw new InvalidDataException("The star CSV file does not contain a header row.");
+        string[] headers = ParseCsvLine(headerLine).Select(x => x.Trim().TrimStart('\uFEFF')).ToArray();
+        int id = FindColumn(headers, "id"), hip = FindColumn(headers, "hip"), hd = FindColumn(headers, "hd"), gl = FindColumn(headers, "gl"), proper = FindColumn(headers, "proper");
+        int x = FindColumn(headers, "x"), y = FindColumn(headers, "y"), z = FindColumn(headers, "z"), dist = FindColumn(headers, "dist");
+        int mag = FindColumn(headers, "mag"), absmag = FindColumn(headers, "absmag"), spect = FindColumn(headers, "spect"), ci = FindColumn(headers, "ci"), lum = FindColumn(headers, "lum");
+        int bayer = FindColumn(headers, "bayer"), flam = FindColumn(headers, "flam"), con = FindColumn(headers, "con"), compPrimary = FindColumn(headers, "comp_primary");
+        List<Star> stars = new();
+        int skippedRows = 0;
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            string[] fields = ParseCsvLine(line);
+            if (!TryRequiredInt(fields, id, out int starId) || !TryRequiredDouble(fields, x, out double starX) || !TryRequiredDouble(fields, y, out double starY) || !TryRequiredDouble(fields, z, out double starZ) || !TryRequiredDouble(fields, dist, out double starDist) || !TryRequiredDouble(fields, mag, out double starMag) || !TryRequiredDouble(fields, absmag, out double starAbsmag) || !TryRequiredDouble(fields, lum, out double starLum))
+            {
+                skippedRows++;
+                continue;
+            }
+            stars.Add(new Star
+            {
+                Id = starId, Hip = OptionalInt(fields, hip), Hd = OptionalInt(fields, hd), Gl = OptionalString(fields, gl), Proper = OptionalString(fields, proper),
+                X = starX, Y = starY, Z = starZ, Dist = starDist, Mag = starMag, Absmag = starAbsmag, Spect = OptionalString(fields, spect), Ci = OptionalDouble(fields, ci), Lum = starLum,
+                Bayer = OptionalString(fields, bayer), Flam = OptionalInt(fields, flam), Con = OptionalString(fields, con), CompPrimary = OptionalInt(fields, compPrimary)
+            });
+        }
+        return new StarCollection(stars, skippedRows);
+    }
+
+    private static int FindColumn(string[] headers, string name) => Array.FindIndex(headers, x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase));
+    private static string? Field(string[] fields, int index) => index >= 0 && index < fields.Length ? fields[index].Trim() : null;
+    private static string? OptionalString(string[] fields, int index) { string? value = Field(fields, index); return string.IsNullOrWhiteSpace(value) ? null : value; }
+    private static int? OptionalInt(string[] fields, int index) => int.TryParse(Field(fields, index), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : null;
+    private static double? OptionalDouble(string[] fields, int index) => double.TryParse(Field(fields, index), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double value) ? value : null;
+    private static bool TryRequiredInt(string[] fields, int index, out int value) => int.TryParse(Field(fields, index), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+    private static bool TryRequiredDouble(string[] fields, int index, out double value) => double.TryParse(Field(fields, index), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out value);
+
+    private static string[] ParseCsvLine(string line)
+    {
+        List<string> fields = new();
+        StringBuilder field = new();
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            char character = line[i];
+            if (character == '"')
+            {
+                if (quoted && i + 1 < line.Length && line[i + 1] == '"') { field.Append('"'); i++; }
+                else quoted = !quoted;
+            }
+            else if (character == ',' && !quoted) { fields.Add(field.ToString()); field.Clear(); }
+            else field.Append(character);
+        }
+        fields.Add(field.ToString());
+        return fields.ToArray();
+    }
+}
+Errors, repairs and test
+The first build of attempt 3 failed with four errors (CS0103 for File, and CS0246 for FileNotFoundException, StreamReader and InvalidDataException) because using System.IO was missing. It was added. The file was later found to be damaged: four lines of column lookups were partly duplicated, the return statement and the FindColumn and Field methods were missing, and the class had no visible closing brace. Cause: ______. Claude supplied the repair lines, and the next build succeeded.
+A temporary test in the MainWindow constructor called StarCollection.Load("bigstarchart.csv") and showed the counts in the window title. The result was "Loaded 2000, skipped 0".
+Final code as committed
+Paste the full contents of StarCollection.cs here: ______
+AI critique (written by Claude, not by me)
+The first two attempts show that the generator did not reliably use the existing Star class, and a more explicit prompt naming its properties produced a usable design. The accepted version still omitted an import despite being asked for the required using statements. It does not report a missing column, so a missing x would skip every row and a missing proper would silently remove all names. Stars exposes the underlying list, which other code could cast and change. Load does too much and its very long lines are hard to maintain. The parser cannot read fields spanning several lines, and a distance of 100000 is accepted as real. The test checked counts only, not individual values.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 1, Catalogue names
+Date: 28 November 2026. Code generation tool and model: ______. The naming order and comment prompt were suggested by Claude, and I used them with these edits: ______
+Prompt (comments in Star.cs)
+// DisplayName: use the first available value in this order:
+// 1. Proper
+// 2. Bayer + space + Con (only if both exist), e.g. "Eps Eri"
+// 3. Flam + space + Con (only if both exist), e.g. "40 Eri"
+// 4. Gl
+// 5. "HD " + Hd
+// 6. "HIP " + Hip
+// 7. "Star " + Id
+// Treat blank strings as missing. Show Bayer "Alp-2" as "Alp2".
+// Do not modify any other member. Add XML documentation.
+First attempt: the tool produced only a closing brace. Any other prompt typed to get the result below: ______
+Response (generated code)
+public string DisplayName
+{
+    get
+    {
+        string? proper = Clean(Proper);
+        if (proper is not null)
+        {
+            return proper;
+        }
+
+        string? bayer = Clean(Bayer)?.Replace("-", string.Empty, StringComparison.Ordinal);
+        string? constellation = Clean(Con);
+        if (bayer is not null && constellation is not null)
+        {
+            return $"{bayer} {constellation}";
+        }
+
+        if (Flam is not null && constellation is not null)
+        {
+            return $"{Flam} {constellation}";
+        }
+
+        string? gliese = Clean(Gl);
+        if (gliese is not null)
+        {
+            return gliese;
+        }
+
+        if (Hd is not null)
+        {
+            return $"HD {Hd}";
+        }
+
+        if (Hip is not null)
+        {
+            return $"HIP {Hip}";
+        }
+
+        return $"Star {Id}";
+    }
+}
+
+private static string? Clean(string? value)
+{
+    return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
+Test
+The project built successfully. A temporary message box in the MainWindow constructor showed the display names for eight IDs. Seven were as expected: Sol, Keid, Tau Cet, 61 Cyg, 61 Cyg, HD 104901 and HIP 82724. The entry "118081 not found" was caused by a wrong test ID supplied by Claude, not by the naming code. The test lines were temporary.
+ 
+Result of the repeat check with ID 118080 (expected Gl 65B): ______
+AI critique (written by Claude, not by me)
+The property follows the requested order, treats blank text as missing and does not build a Bayer or Flamsteed name without a constellation. The Clean helper avoids repeating that logic. Names are not unique, since two separate stars both appear as 61 Cyg, which could confuse a user choosing a destination. Constellations and Greek letters stay abbreviated, so the result reads Tau Cet rather than Tau Ceti. Removing the hyphen gives forms such as Alp2, which a user may not recognise. Naming logic now sits inside the data class and could be separated if the rules grow. The test was manual and did not isolate a Gliese-only name.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
