@@ -9,29 +9,22 @@ namespace starChart;
 /// Interaction logic for MainWindow.xaml
 /// </summary>
 public partial class MainWindow : Window
+
 {
+    private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
+    private readonly ModelVisual3D starLayer = new();
+
     /// <summary>Initializes the main window and displays the star catalogue.</summary>
     public MainWindow()
     {
         InitializeComponent();
+        Viewport.Children.Add(starLayer);
         try
         {
             string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
             StarCollection collection = StarCollection.Load(filePath);
-
-            foreach (IGrouping<Color, Star> group in collection.Stars.GroupBy(star => GetSpectralColor(star.Spect)))
-            {
-                PointsVisual3D stars = new()
-                {
-                    Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
-                    Color = group.Key,
-                    Size = 3
-                };
-
-                Viewport.Children.Add(stars);
-            }
-
-            AddStarLabels(collection.Stars);
+            loadedStars = collection.Stars;
+            DrawStars();
 
             Viewport.Camera = new PerspectiveCamera
             {
@@ -45,6 +38,37 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>Redraws the points and labels using the current name filter.</summary>
+    private void DrawStars()
+    {
+        starLayer.Children.Clear();
+        IEnumerable<Star> stars = ShowUnnamedCheckBox.IsChecked == true
+            ? loadedStars
+            : loadedStars.Where(star => !string.IsNullOrWhiteSpace(star.Proper));
+
+        foreach (IGrouping<Color, Star> group in stars.GroupBy(star => GetSpectralColor(star.Spect)))
+        {
+            PointsVisual3D points = new()
+            {
+                Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                Color = group.Key,
+                Size = 3
+            };
+
+            starLayer.Children.Add(points);
+        }
+
+        AddStarLabels(stars);
+    }
+
+    /// <summary>Redraws the chart when the unnamed-star filter changes.</summary>
+    /// <param name="sender">The control that raised the event.</param>
+    /// <param name="e">The event data.</param>
+    private void ShowUnnamed_Click(object sender, RoutedEventArgs e)
+    {
+        DrawStars();
     }
 
     /// <summary>Adds labels for stars that have a proper name.</summary>
@@ -62,7 +86,7 @@ public partial class MainWindow : Window
                 FontSize = 11
             };
 
-            Viewport.Children.Add(label);
+            starLayer.Children.Add(label);
         }
     }
 

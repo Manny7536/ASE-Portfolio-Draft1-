@@ -8,8 +8,16 @@
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
     <Grid>
-		<helix:HelixViewport3D x:Name="Viewport" Background="Black">
-			<helix:DefaultLights />
-		</helix:HelixViewport3D>
+        <helix:HelixViewport3D x:Name="Viewport" Background="Black">
+            <helix:DefaultLights />
+        </helix:HelixViewport3D>
+        <CheckBox x:Name="ShowUnnamedCheckBox"
+                  Content="Show unnamed stars"
+                  Foreground="White"
+                  IsChecked="True"
+                  Click="ShowUnnamed_Click"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Top"
+                  Margin="10" />
     </Grid>
 </Window>

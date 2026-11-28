@@ -947,3 +947,172 @@ ______
 Commit (message and hash)
 ______
 
+
+AI Programming Log: Feature 2, Filter stars without proper names
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompts and chat message were suggested by Claude, which also reviewed the output. Previous commit: 78cfd7f (Show names for stars with proper names).
+Prompts
+<!-- Add a CheckBox named ShowUnnamedCheckBox, top left, white text
+     "Show unnamed stars", ticked by default, Click handler ShowUnnamed_Click. -->
+
+// Filter: keep the loaded stars in a private field (load the CSV only once).
+// Keep a private ModelVisual3D named starLayer, added to Viewport.Children once.
+// Add method DrawStars(): clear ONLY starLayer.Children, then add the coloured
+// points and labels to starLayer. Never call Viewport.Children.Clear(), because
+// that removes the lights.
+// If ShowUnnamedCheckBox is unticked, draw only stars with a Proper name.
+// ShowUnnamed_Click calls DrawStars(). Do not reset the camera when filtering.
+// Keep GetSpectralColor unchanged. Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Apply the filter comments in #MainWindow.xaml.cs and the checkbox comment in #MainWindow.xaml. Keep helix:DefaultLights. Show me the complete updated versions of both files.
+Response: MainWindow.xaml.cs
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
+
+namespace starChart;
+
+/// <summary>
+/// Interaction logic for MainWindow.xaml
+/// </summary>
+public partial class MainWindow : Window
+
+{
+    private IReadOnlyList<Star> loadedStars = Array.Empty<Star>();
+    private readonly ModelVisual3D starLayer = new();
+
+    /// <summary>Initializes the main window and displays the star catalogue.</summary>
+    public MainWindow()
+    {
+        InitializeComponent();
+        Viewport.Children.Add(starLayer);
+        try
+        {
+            string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+            StarCollection collection = StarCollection.Load(filePath);
+            loadedStars = collection.Stars;
+            DrawStars();
+
+            Viewport.Camera = new PerspectiveCamera
+            {
+                Position = new Point3D(0, 0, 50),
+                LookDirection = new Vector3D(0, 0, -50),
+                UpDirection = new Vector3D(0, 1, 0),
+                FieldOfView = 45
+            };
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Redraws the points and labels using the current name filter.</summary>
+    private void DrawStars()
+    {
+        starLayer.Children.Clear();
+        IEnumerable<Star> stars = ShowUnnamedCheckBox.IsChecked == true
+            ? loadedStars
+            : loadedStars.Where(star => !string.IsNullOrWhiteSpace(star.Proper));
+
+        foreach (IGrouping<Color, Star> group in stars.GroupBy(star => GetSpectralColor(star.Spect)))
+        {
+            PointsVisual3D points = new()
+            {
+                Points = new Point3DCollection(group.Select(star => new Point3D(star.X, star.Y, star.Z))),
+                Color = group.Key,
+                Size = 3
+            };
+
+            starLayer.Children.Add(points);
+        }
+
+        AddStarLabels(stars);
+    }
+
+    /// <summary>Redraws the chart when the unnamed-star filter changes.</summary>
+    /// <param name="sender">The control that raised the event.</param>
+    /// <param name="e">The event data.</param>
+    private void ShowUnnamed_Click(object sender, RoutedEventArgs e)
+    {
+        DrawStars();
+    }
+
+    /// <summary>Adds labels for stars that have a proper name.</summary>
+    /// <param name="stars">The stars to consider for labeling.</param>
+    private void AddStarLabels(IEnumerable<Star> stars)
+    {
+        foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+        {
+            BillboardTextVisual3D label = new()
+            {
+                Text = star.DisplayName,
+                Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+                Foreground = Brushes.White,
+                Background = Brushes.Transparent,
+                FontSize = 11
+            };
+
+            starLayer.Children.Add(label);
+        }
+    }
+
+    /// <summary>Gets the display colour for a star's spectral classification.</summary>
+    /// <param name="spect">The spectral classification.</param>
+    /// <returns>The colour associated with the spectral class.</returns>
+    private static Color GetSpectralColor(string? spect)
+    {
+        string value = spect?.Trim() ?? string.Empty;
+        if (value.Length >= 2 && value[0] == 'D' && char.IsLetter(value[1]))
+        {
+            return Colors.LightCyan;
+        }
+
+        foreach (char character in value)
+        {
+            switch (char.ToUpperInvariant(character))
+            {
+                case 'O':
+                    return Colors.Blue;
+                case 'B':
+                    return Colors.LightBlue;
+                case 'A':
+                    return Colors.White;
+                case 'F':
+                    return Colors.LightYellow;
+                case 'G':
+                    return Colors.Yellow;
+                case 'K':
+                    return Colors.Orange;
+                case 'M':
+                    return Colors.Red;
+            }
+        }
+
+        return Colors.Gray;
+    }
+}
+Response: MainWindow.xaml (checkbox)
+<CheckBox x:Name="ShowUnnamedCheckBox"
+          Content="Show unnamed stars"
+          Foreground="White"
+          IsChecked="True"
+          Click="ShowUnnamed_Click"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Top"
+          Margin="10" />
+Test
+With the box ticked, all stars and the name labels were shown. With it unticked, only the named stars and their labels remained.
+Ticked:
+ 
+Unticked:
+ 
+Ticking again restores all stars and keeps the camera view: ______
+AI critique (written by Claude, not by me)
+The CSV is loaded once and only the star layer is cleared, so the lights and camera are not disturbed. The filter hides every star without a proper name, including stars that have catalogue designations or belong to multiple systems. Each click rebuilds all points and labels. Labels overlap heavily in places, such as the pair near the left edge and the group below the centre, and several cover their own star. Loading, drawing, filtering and colour selection all remain in MainWindow, which makes testing difficult.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
