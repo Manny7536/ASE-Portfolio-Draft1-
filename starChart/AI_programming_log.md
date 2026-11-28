@@ -759,3 +759,73 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 2, Render stars as points
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompts were suggested by Claude, which also helped with debugging.
+Prompt 1 (MainWindow.xaml)
+<!-- Add a HelixToolkit.Wpf HelixViewport3D named Viewport that fills the window.
+     Black background, default lights not needed. Add the helix XML namespace. -->
+Response 1
+<Window x:Class="starChart.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:helix="http://helix-toolkit.org/wpf"
+        xmlns:local="clr-namespace:starChart"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="450" Width="800">
+    <Grid>
+
+        <helix:HelixViewport3D x:Name="Viewport" />
+    </Grid>
+</Window>
+Prompt 2 (MainWindow constructor)
+// Load bigstarchart.csv from AppContext.BaseDirectory using StarCollection.Load.
+// Draw all stars in Viewport as ONE HelixToolkit PointsVisual3D, white, size 3.
+// Use each star's X, Y, Z (parsecs).
+// Set a PerspectiveCamera far enough away to see stars within about 21 parsecs,
+// looking at the origin.
+// If loading fails, show a MessageBox with the error.
+// No colours, names or filtering yet. Add XML documentation.
+Response 2 (code added; using System.Windows.Media.Media3D and HelixToolkit.Wpf were present)
+try
+{
+    string filePath = Path.Combine(AppContext.BaseDirectory, "bigstarchart.csv");
+    StarCollection collection = StarCollection.Load(filePath);
+
+    Point3DCollection points = new(collection.Stars.Select(star => new Point3D(star.X, star.Y, star.Z)));
+    PointsVisual3D stars = new()
+    {
+        Points = points,
+        Color = Colors.White,
+        Size = 3
+    };
+
+    Viewport.Children.Add(stars);
+    Viewport.Camera = new PerspectiveCamera
+    {
+        Position = new Point3D(0, 0, 50),
+        LookDirection = new Vector3D(0, 0, -50),
+        UpDirection = new Vector3D(0, 1, 0),
+        FieldOfView = 45
+    };
+}
+catch (Exception exception)
+{
+    MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+}
+Errors and fixes
+The build failed with CS0103, "The name 'Path' does not exist in the current context", because System.IO was not imported. The line was changed to use System.IO.Path.Combine. The app then ran but showed a blank white window, because the viewport had no black background. Background="Black" was added to the HelixViewport3D.
+Screenshot 1: blank white window before the background fix.
+ 
+Screenshot 2 (observed, image not attached): white dots on a black background, one point per star.
+AI critique (written by Claude, not by me)
+Drawing all stars in a single PointsVisual3D is a sensible choice for performance. However, the response used Path without the namespace it needed, and the XAML omitted the black background that the prompt asked for, which made the output look completely empty although the code was running. The requested XML documentation was not added. The camera position is hard-coded rather than based on the data, and loading and drawing are both inside the constructor, which would be clearer as separate methods.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
