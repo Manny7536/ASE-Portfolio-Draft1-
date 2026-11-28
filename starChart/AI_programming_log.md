@@ -898,3 +898,52 @@ My critique (in my own words)
 ______
 Commit (message and hash)
 ______
+
+
+
+AI Programming Log: Feature 2, Star names
+Date: 28 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt was suggested by Claude, which also helped with debugging. Previous commit: 7261eb1 (Colour stars by spectral class).
+Prompt
+// Label only stars that have a Proper name, using HelixToolkit BillboardTextVisual3D.
+// Put this in a new private method AddStarLabels(IEnumerable<Star> stars).
+// Text: DisplayName. Foreground white, no background, font size 11.
+// Offset each label slightly from its star so it does not cover the point.
+// Call the method once here. Do not change the point drawing or colour code.
+// Add XML documentation.
+Response
+AddStarLabels(collection.Stars);
+
+/// <summary>Adds labels for stars that have a proper name.</summary>
+/// <param name="stars">The stars to consider for labeling.</param>
+private void AddStarLabels(IEnumerable<Star> stars)
+{
+    foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+    {
+        BillboardTextVisual3D label = new()
+        {
+            Text = star.DisplayName,
+            Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+            Foreground = Brushes.White,
+            Background = Brushes.Transparent,
+            FontSize = 11
+        };
+
+        Viewport.Children.Add(label);
+    }
+}
+Problem and fix
+The app ran but no names appeared. The scene had no light, because an earlier XAML prompt suggested by Claude said default lights were not needed. Adding the following in MainWindow.xaml made the labels visible:
+<helix:HelixViewport3D x:Name="Viewport" Background="Black">
+    <helix:DefaultLights />
+</helix:HelixViewport3D>
+Before:
+ 
+After:
+ 
+AI critique (written by Claude, not by me)
+The method is separate, short and only labels stars with proper names, which keeps the view readable. It did not work on its own because the labels depended on lighting that the scene lacked. In the test image the text looks grey rather than pure white, probably because of the lighting. Several labels overlap, for example Wolf 359 with Lalande 21185 and the two Struve 2398 stars, and the text around Proxima Centauri is partly unreadable. The offset of 0.15 and the font size are fixed values that do not adjust with zoom.
+My critique (in my own words)
+______
+Commit (message and hash)
+______
+

@@ -31,6 +31,8 @@ public partial class MainWindow : Window
                 Viewport.Children.Add(stars);
             }
 
+            AddStarLabels(collection.Stars);
+
             Viewport.Camera = new PerspectiveCamera
             {
                 Position = new Point3D(0, 0, 50),
@@ -42,6 +44,25 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(this, exception.Message, "Unable to load star catalogue", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Adds labels for stars that have a proper name.</summary>
+    /// <param name="stars">The stars to consider for labeling.</param>
+    private void AddStarLabels(IEnumerable<Star> stars)
+    {
+        foreach (Star star in stars.Where(star => !string.IsNullOrWhiteSpace(star.Proper)))
+        {
+            BillboardTextVisual3D label = new()
+            {
+                Text = star.DisplayName,
+                Position = new Point3D(star.X + 0.15, star.Y + 0.15, star.Z),
+                Foreground = Brushes.White,
+                Background = Brushes.Transparent,
+                FontSize = 11
+            };
+
+            Viewport.Children.Add(label);
         }
     }
 

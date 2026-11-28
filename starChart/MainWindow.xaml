@@ -8,6 +8,8 @@
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
     <Grid>
-		<helix:HelixViewport3D x:Name="Viewport" Background="Black" />
+		<helix:HelixViewport3D x:Name="Viewport" Background="Black">
+			<helix:DefaultLights />
+		</helix:HelixViewport3D>
     </Grid>
 </Window>
