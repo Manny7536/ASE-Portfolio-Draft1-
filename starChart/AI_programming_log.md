@@ -2028,3 +2028,104 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 3, Distance, bearing and path
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt, chat message and formulas were suggested by Claude, which also checked the results. Previous commit hash: ______
+Prompt
+// Add a record StarReading(Star Star, double DistanceLightYears,
+// double BearingDegrees, double PathDegrees), with a formatted Summary property:
+// "4.23 ly | BRG 123° | PTH -45°" (distance to 2 decimals).
+// Add Measure(Star origin, Star target): dx,dy,dz = target - origin.
+// Distance = length in parsecs * 3.26156 (named constant).
+// Bearing = atan2(dy, dx) in degrees, normalised to 0..360.
+// Path = asin(dz / length in parsecs) in degrees; handle zero length.
+// Add XML documentation.
+Copilot Chat message (correct this if you typed something different): Implement the comments in #StarNavigator.cs. Make NearestList show StarReading items, with each star's DisplayName and its Summary on a second line, using an ItemTemplate in XAML. Widen the panel if needed. Do not add clicking yet. Show complete files.
+Response: StarNavigator.cs (new members)
+private const double ParsecsToLightYears = 3.26156;
+
+/// <summary>Describes a star's distance and direction from an origin star.</summary>
+/// <param name="Star">The measured star.</param>
+/// <param name="DistanceLightYears">The distance in light-years.</param>
+/// <param name="BearingDegrees">The bearing in degrees.</param>
+/// <param name="PathDegrees">The path angle in degrees.</param>
+public sealed record StarReading(
+    Star Star,
+    double DistanceLightYears,
+    double BearingDegrees,
+    double PathDegrees)
+{
+    /// <summary>Gets the formatted distance and direction summary.</summary>
+    public string Summary => string.Format(
+        CultureInfo.InvariantCulture,
+        "{0:0.00} ly | BRG {1:0}\u00B0 | PTH {2:0}\u00B0",
+        DistanceLightYears,
+        BearingDegrees,
+        PathDegrees);
+}
+
+/// <summary>Measures the distance and direction from one star to another.</summary>
+/// <param name="origin">The origin star.</param>
+/// <param name="target">The target star.</param>
+/// <returns>The target star's distance, bearing, and path angle.</returns>
+public static StarReading Measure(Star origin, Star target)
+{
+    ArgumentNullException.ThrowIfNull(origin);
+    ArgumentNullException.ThrowIfNull(target);
+
+    double dx = target.X - origin.X;
+    double dy = target.Y - origin.Y;
+    double dz = target.Z - origin.Z;
+    double parsecDistance = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+
+    if (parsecDistance == 0)
+    {
+        return new StarReading(target, 0, 0, 0);
+    }
+
+    double bearing = Math.Atan2(dy, dx) * 180 / Math.PI;
+    if (bearing < 0)
+    {
+        bearing += 360;
+    }
+
+    double path = Math.Asin(Math.Clamp(dz / parsecDistance, -1, 1)) * 180 / Math.PI;
+    return new StarReading(target, parsecDistance * ParsecsToLightYears, bearing, path);
+}
+Response: MainWindow.xaml (list)
+<ListBox x:Name="NearestList" Background="#202020" Foreground="White" BorderThickness="0">
+    <ListBox.ItemTemplate>
+        <DataTemplate>
+            <StackPanel Margin="0,2">
+                <TextBlock Text="{Binding Star.DisplayName}" Foreground="White" />
+                <TextBlock Text="{Binding Summary}" Foreground="LightGray" FontSize="11" />
+            </StackPanel>
+        </DataTemplate>
+    </ListBox.ItemTemplate>
+</ListBox>
+The panel width was increased from 220 to 280.
+Response: MainWindow.xaml.cs
+/// <summary>Updates the nearest-stars list for the current star.</summary>
+private void UpdateNearestList()
+{
+    IReadOnlyList<StarNavigator.StarReading> readings = currentStar is null
+        ? Array.Empty<StarNavigator.StarReading>()
+        : StarNavigator.FindNearest(currentStar, loadedStars, 10)
+            .Select(star => StarNavigator.Measure(currentStar, star))
+            .ToArray();
+
+    NearestList.ItemsSource = readings;
+}
+Test
+The values shown for Proxima Centauri (4.23 ly, bearing 217, path -63), Toliman (4.32, 220, -61), Barnard's Star (5.95, 269, 5) and Sirius (8.60, 101, -17) matched an independent calculation from the CSV made by Claude. The screenshot was taken with the window maximised.
+ 
+List at the normal 800 by 450 window size: ______
+AI critique (written by Claude, not by me)
+The calculation sits in StarNavigator, uses a named conversion constant, handles zero distance and clamps the value passed to Asin. The angles are directions in the catalogue coordinate system, not relative to the camera, and the panel does not explain this. Positive path angles have no plus sign, and a bearing just under 360 could round to 360. The generated file left the instruction comments between the XML documentation of FindNearest and the method, which should be tidied. The list has no scrolling inside the StackPanel, so entries may be cut off in a small window. There are no unit tests for the calculations.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______

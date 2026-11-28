@@ -19,7 +19,7 @@
                   HorizontalAlignment="Left"
                   VerticalAlignment="Top"
                   Margin="10" />
-        <Border Width="220"
+        <Border Width="280"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Background="#202020"
@@ -31,10 +31,21 @@
                            FontWeight="Bold"
                            Margin="0,0,0,6" />
                 <ListBox x:Name="NearestList"
-                         DisplayMemberPath="DisplayName"
                          Background="#202020"
                          Foreground="White"
-                         BorderThickness="0" />
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,2">
+                                <TextBlock Text="{Binding Star.DisplayName}"
+                                           Foreground="White" />
+                                <TextBlock Text="{Binding Summary}"
+                                           Foreground="LightGray"
+                                           FontSize="11" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </StackPanel>
         </Border>
     </Grid>

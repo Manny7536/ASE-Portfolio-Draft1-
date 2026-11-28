@@ -142,9 +142,13 @@ public partial class MainWindow : Window
     /// <summary>Updates the nearest-stars list for the current star.</summary>
     private void UpdateNearestList()
     {
-        NearestList.ItemsSource = currentStar is null
-            ? Array.Empty<Star>()
-            : StarNavigator.FindNearest(currentStar, loadedStars, 10);
+        IReadOnlyList<StarNavigator.StarReading> readings = currentStar is null
+            ? Array.Empty<StarNavigator.StarReading>()
+            : StarNavigator.FindNearest(currentStar, loadedStars, 10)
+                .Select(star => StarNavigator.Measure(currentStar, star))
+                .ToArray();
+
+        NearestList.ItemsSource = readings;
     }
 
     /// <summary>Handles keyboard navigation of the current camera.</summary>
