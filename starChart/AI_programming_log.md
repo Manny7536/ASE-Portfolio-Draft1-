@@ -2590,3 +2590,254 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+
+AI Programming Log: Feature 4, Spaceship flight model
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt and chat messages were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompt (comments in Spaceship.cs)
+// namespace starChart. Class Spaceship: flight model only, NO UI or camera code.
+// Uses System.Windows.Media.Media3D types.
+// Read-only to callers: Position, Forward, Up (unit vectors), Speed (parsecs/second).
+// Reset(position, forward, up).
+// Throttle(direction, elapsedSeconds): accelerate or brake; speed stays
+// between 0 and MaxSpeed.
+// Turn(yawInput, pitchInput, rollInput, elapsedSeconds): inputs -1..1, rotate
+// about the ship's OWN axes. Keep Forward and Up perpendicular and normalised.
+// Stop(): set speed to 0.
+// Update(elapsedSeconds): Position += Forward * Speed * elapsedSeconds.
+// Ignore zero or negative elapsed time. Named constants. XML documentation.
+Copilot Chat message: Implement the Spaceship class from the comments in #Spaceship.cs. Include all using statements. Do not change other files. Note that WPF Vector3D has no Transform method; use Matrix3D to rotate. Show the complete file.
+First response (rejected)
+Copilot did not show the code. It asked permission to run a Set-Content command that would have written the whole class as a single line. In C# the first /// would have turned the rest of that line into a comment, removing the class, and the command would also have overwritten the prompt comments. I did not allow it.
+Exact text of the rejected command (paste from Copilot Chat history): ______
+Follow-up message (correct this if you typed something different)
+Do not run any commands or edit files. Show the complete Spaceship.cs in a code block, with normal line breaks and each XML comment on its own line.
+Second response: Spaceship.cs (full file, as generated)
+using System;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Represents a spaceship flight model without UI or camera behavior.
+/// </summary>
+public sealed class Spaceship
+{
+    private const double MaxSpeed = 20;
+    private const double Acceleration = 5;
+    private const double TurnRateDegreesPerSecond = 60;
+
+    /// <summary>
+    /// Initializes a spaceship at the origin facing along the negative Z axis.
+    /// </summary>
+    public Spaceship()
+    {
+        Reset(
+            new Point3D(0, 0, 0),
+            new Vector3D(0, 0, -1),
+            new Vector3D(0, 1, 0));
+    }
+
+    /// <summary>
+    /// Gets the spaceship's position in parsecs.
+    /// </summary>
+    public Point3D Position { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized forward direction.
+    /// </summary>
+    public Vector3D Forward { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized up direction.
+    /// </summary>
+    public Vector3D Up { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's speed in parsecs per second.
+    /// </summary>
+    public double Speed { get; private set; }
+
+    /// <summary>
+    /// Resets the spaceship's position and orientation and stops it.
+    /// </summary>
+    /// <param name="position">
+    /// The new position.
+    /// </param>
+    /// <param name="forward">
+    /// The new forward direction.
+    /// </param>
+    /// <param name="up">
+    /// The new up direction.
+    /// </param>
+    public void Reset(Point3D position, Vector3D forward, Vector3D up)
+    {
+        Position = position;
+        SetOrientation(forward, up);
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Accelerates or brakes the spaceship for the elapsed time.
+    /// </summary>
+    /// <param name="direction">
+    /// An acceleration input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Throttle(double direction, double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Speed = Math.Clamp(
+            Speed + Math.Clamp(direction, -1, 1) * Acceleration * elapsedSeconds,
+            0,
+            MaxSpeed);
+    }
+
+    /// <summary>
+    /// Turns the spaceship around its own yaw, pitch, and roll axes.
+    /// </summary>
+    /// <param name="yawInput">
+    /// The yaw input between -1 and 1.
+    /// </param>
+    /// <param name="pitchInput">
+    /// The pitch input between -1 and 1.
+    /// </param>
+    /// <param name="rollInput">
+    /// The roll input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Turn(
+        double yawInput,
+        double pitchInput,
+        double rollInput,
+        double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D forward = Forward;
+        Vector3D up = Up;
+        double turnAngle = TurnRateDegreesPerSecond * elapsedSeconds;
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            up,
+            Math.Clamp(yawInput, -1, 1) * turnAngle);
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+        right.Normalize();
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            right,
+            Math.Clamp(pitchInput, -1, 1) * turnAngle);
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            forward,
+            Math.Clamp(rollInput, -1, 1) * turnAngle);
+
+        SetOrientation(forward, up);
+    }
+
+    /// <summary>
+    /// Stops the spaceship without changing its position or orientation.
+    /// </summary>
+    public void Stop()
+    {
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Moves the spaceship forward for the elapsed time.
+    /// </summary>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Update(double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Position += Forward * Speed * elapsedSeconds;
+    }
+
+    private void SetOrientation(Vector3D forward, Vector3D up)
+    {
+        if (forward.LengthSquared < double.Epsilon)
+        {
+            forward = new Vector3D(0, 0, -1);
+        }
+
+        forward.Normalize();
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+
+        if (right.LengthSquared < double.Epsilon)
+        {
+            right = Vector3D.CrossProduct(
+                forward,
+                new Vector3D(0, 1, 0));
+
+            if (right.LengthSquared < double.Epsilon)
+            {
+                right = Vector3D.CrossProduct(
+                    forward,
+                    new Vector3D(1, 0, 0));
+            }
+        }
+
+        right.Normalize();
+        up = Vector3D.CrossProduct(right, forward);
+        up.Normalize();
+
+        Forward = forward;
+        Up = up;
+    }
+
+    private static void RotateOrientation(
+        ref Vector3D forward,
+        ref Vector3D up,
+        Vector3D axis,
+        double angle)
+    {
+        if (Math.Abs(angle) < double.Epsilon)
+        {
+            return;
+        }
+
+        axis.Normalize();
+
+        Matrix3D matrix = Matrix3D.Identity;
+        matrix.Rotate(new Quaternion(axis, angle));
+
+        forward = matrix.Transform(forward);
+        up = matrix.Transform(up);
+    }
+}
+Test
+Build result: ______. The class is not yet connected to the window, so its movement has not been tested on screen.
+AI critique (written by Claude, not by me)
+The flight model is separated from the user interface and camera, state is read-only to callers, and rotations are about the ship's own axes with Forward and Up made perpendicular again after each turn. By reading the maths, positive yaw turns left, positive pitch raises the nose and positive roll banks right. MaxSpeed of 20 parsecs per second and Acceleration of 5 are far too high for a chart where neighbouring stars are 1 to 3 parsecs apart. double.Epsilon is used as a tolerance, which in practice only catches an exact zero, so a nearly parallel forward and up pair would not trigger the fallback. The private methods have no XML documentation. There are no unit tests, although the class would be easy to test.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
