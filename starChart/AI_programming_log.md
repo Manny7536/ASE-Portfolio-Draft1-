@@ -3244,3 +3244,383 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 4, Autopilot
+Date: 29 November 2026. AI tools: GitHub Copilot (GPT-5.6 Luna) and Claude (Anthropic). The comment prompt and chat messages were suggested by Claude, which also reviewed the output. Previous commit hash: 951bdde
+Prompt 1 (comments in Autopilot.cs)
+// namespace starChart. Class Autopilot: steering logic only, NO UI code.
+// Read-only to callers: Star? Target, bool IsEngaged.
+// Engage(Star target). Cancel().
+// Update(Spaceship ship, double elapsedSeconds): do nothing if not engaged
+// or elapsed time <= 0. Direction = target position - ship.Position.
+// right = cross(ship.Forward, ship.Up). Take dot products of the direction
+// with right, ship.Up and ship.Forward as x, y, z.
+// Yaw error = atan2(-x, z) in degrees (positive = left).
+// Pitch error = atan2(y, sqrt(x*x + z*z)) in degrees (positive = nose up).
+// Turn inputs = error / 30 degrees, clamped to -1..1.
+// Stop 1 parsec from the star: remaining = distance - 1.
+// If remaining <= 0.05: ship.Stop() and Cancel().
+// Otherwise desired speed = clamp(0.3 * remaining, 0.1, 3), or 0 while
+// either angle error is over 30 degrees. Throttle +1 or -1 towards it.
+// Then call ship.Turn and ship.Throttle. Do NOT call ship.Update.
+// Named constants. XML documentation.
+Copilot Chat message: Implement the comments in #Autopilot.cs using #Spaceship.cs and #Star.cs. Do not change other files or run commands. Show only the complete Autopilot.cs in one code block, with all using statements.
+Response 1: Autopilot.cs
+using System;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Provides steering logic for automatically flying a spaceship toward a star.
+/// </summary>
+public sealed class Autopilot
+{
+    private const double StopDistanceParsecs = 1;
+    private const double ArrivalToleranceParsecs = 0.05;
+    private const double MaximumSteeringAngleDegrees = 30;
+    private const double DesiredSpeedFactor = 0.3;
+    private const double MinimumDesiredSpeed = 0.1;
+    private const double MaximumDesiredSpeed = 3;
+    private const double RadiansToDegrees = 180 / Math.PI;
+
+    /// <summary>
+    /// Gets the current target star.
+    /// </summary>
+    public Star? Target { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the autopilot is engaged.
+    /// </summary>
+    public bool IsEngaged { get; private set; }
+
+    /// <summary>
+    /// Engages the autopilot for a target star.
+    /// </summary>
+    /// <param name="target">
+    /// The star to approach.
+    /// </param>
+    public void Engage(Star target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        Target = target;
+        IsEngaged = true;
+    }
+
+    /// <summary>
+    /// Cancels the autopilot and clears its target.
+    /// </summary>
+    public void Cancel()
+    {
+        Target = null;
+        IsEngaged = false;
+    }
+
+    /// <summary>
+    /// Steers the spaceship toward the target for the elapsed time.
+    /// </summary>
+    /// <param name="ship">
+    /// The spaceship to control.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Update(Spaceship ship, double elapsedSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(ship);
+
+        if (!IsEngaged || Target is null || elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D direction = new(
+            Target.X - ship.Position.X,
+            Target.Y - ship.Position.Y,
+            Target.Z - ship.Position.Z);
+
+        double distance = direction.Length;
+        double remaining = distance - StopDistanceParsecs;
+
+        if (remaining <= ArrivalToleranceParsecs)
+        {
+            ship.Stop();
+            Cancel();
+            return;
+        }
+
+        Vector3D right = Vector3D.CrossProduct(ship.Forward, ship.Up);
+        right.Normalize();
+
+        double x = Vector3D.DotProduct(direction, right);
+        double y = Vector3D.DotProduct(direction, ship.Up);
+        double z = Vector3D.DotProduct(direction, ship.Forward);
+
+        double yawError =
+            Math.Atan2(-x, z) * RadiansToDegrees;
+
+        double pitchError =
+            Math.Atan2(y, Math.Sqrt(x * x + z * z)) * RadiansToDegrees;
+
+        double yawInput = Math.Clamp(
+            yawError / MaximumSteeringAngleDegrees,
+            -1,
+            1);
+
+        double pitchInput = Math.Clamp(
+            pitchError / MaximumSteeringAngleDegrees,
+            -1,
+            1);
+
+        bool angleTooLarge =
+            Math.Abs(yawError) > MaximumSteeringAngleDegrees ||
+            Math.Abs(pitchError) > MaximumSteeringAngleDegrees;
+
+        double desiredSpeed = angleTooLarge
+            ? 0
+            : Math.Clamp(
+                DesiredSpeedFactor * remaining,
+                MinimumDesiredSpeed,
+                MaximumDesiredSpeed);
+
+        double throttleInput = desiredSpeed > ship.Speed
+            ? 1
+            : desiredSpeed < ship.Speed
+                ? -1
+                : 0;
+
+        ship.Turn(
+            yawInput,
+            pitchInput,
+            0,
+            elapsedSeconds);
+
+        ship.Throttle(
+            throttleInput,
+            elapsedSeconds);
+    }
+}
+Prompt 2
+Update #MainWindow.Flight.cs to use #Autopilot.cs. Add an Autopilot field and a method EngageAutopilot(Star target). In UpdateFlight, if any of W, S, X, Q, E or an arrow key is held, cancel the autopilot and fly manually; otherwise, when it is engaged, call autopilot.Update instead of the manual Throttle and Turn. Always call spaceship.Update afterwards. When the autopilot arrives, set currentStar to its target and call UpdateNearestList. While engaged, append a new line "AUTOPILOT: " plus the target's DisplayName to the cockpit text. Cancel it when leaving flight mode. Keep everything else the same. Do not run commands or edit files. Show the COMPLETE file in one code block.
+Response 2: MainWindow.Flight.cs
+using System;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Flight mode: piloting the spaceship through the star chart.
+/// </summary>
+public partial class MainWindow
+{
+    private readonly Spaceship spaceship = new();
+    private readonly Autopilot autopilot = new();
+    private bool isPiloting;
+
+    /// <summary>
+    /// Toggles spaceship flight mode unless an animated camera flight is active.
+    /// </summary>
+    private void ToggleFlightMode()
+    {
+        if (isFlying)
+        {
+            return;
+        }
+
+        if (isPiloting)
+        {
+            autopilot.Cancel();
+            spaceship.Stop();
+            isPiloting = false;
+            CockpitPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (Viewport.Camera is PerspectiveCamera camera)
+        {
+            spaceship.Reset(
+                camera.Position,
+                camera.LookDirection,
+                camera.UpDirection);
+
+            isPiloting = true;
+            CockpitPanel.Visibility = Visibility.Visible;
+            CockpitText.Text = FlightReadout.Format(
+                camera.Position,
+                camera.LookDirection,
+                spaceship.Speed,
+                loadedStars);
+        }
+    }
+
+    /// <summary>
+    /// Engages the autopilot for a target star.
+    /// </summary>
+    /// <param name="target">
+    /// The star to approach.
+    /// </param>
+    private void EngageAutopilot(Star target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        if (!isPiloting || isFlying)
+        {
+            return;
+        }
+
+        autopilot.Engage(target);
+    }
+
+    /// <summary>
+    /// Applies held flight keys, updates the spaceship, and moves the camera.
+    /// </summary>
+    /// <param name="camera">
+    /// The camera that follows the spaceship.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The time since the previous frame.
+    /// </param>
+    private void UpdateFlight(
+        PerspectiveCamera camera,
+        double elapsedSeconds)
+    {
+        if (!isPiloting)
+        {
+            return;
+        }
+
+        bool manualInput =
+            Keyboard.IsKeyDown(Key.W) ||
+            Keyboard.IsKeyDown(Key.S) ||
+            Keyboard.IsKeyDown(Key.X) ||
+            Keyboard.IsKeyDown(Key.Q) ||
+            Keyboard.IsKeyDown(Key.E) ||
+            Keyboard.IsKeyDown(Key.Left) ||
+            Keyboard.IsKeyDown(Key.Right) ||
+            Keyboard.IsKeyDown(Key.Up) ||
+            Keyboard.IsKeyDown(Key.Down);
+
+        if (manualInput)
+        {
+            if (autopilot.IsEngaged)
+            {
+                autopilot.Cancel();
+            }
+
+            if (Keyboard.IsKeyDown(Key.X))
+            {
+                spaceship.Stop();
+            }
+            else
+            {
+                spaceship.Throttle(
+                    GetKeyAxis(Key.W, Key.S),
+                    elapsedSeconds);
+            }
+
+            spaceship.Turn(
+                GetKeyAxis(Key.Left, Key.Right),
+                GetKeyAxis(Key.Up, Key.Down),
+                GetKeyAxis(Key.E, Key.Q),
+                elapsedSeconds);
+        }
+        else if (autopilot.IsEngaged)
+        {
+            Star? target = autopilot.Target;
+            bool wasEngaged = autopilot.IsEngaged;
+
+            autopilot.Update(spaceship, elapsedSeconds);
+
+            if (wasEngaged &&
+                !autopilot.IsEngaged &&
+                target is not null)
+            {
+                currentStar = target;
+                UpdateNearestList();
+            }
+        }
+
+        spaceship.Update(elapsedSeconds);
+
+        camera.Position = spaceship.Position;
+        camera.LookDirection = spaceship.Forward;
+        camera.UpDirection = spaceship.Up;
+
+        string cockpitText = FlightReadout.Format(
+            camera.Position,
+            camera.LookDirection,
+            spaceship.Speed,
+            loadedStars);
+
+        if (autopilot.IsEngaged &&
+            autopilot.Target is Star autopilotTarget)
+        {
+            cockpitText +=
+                Environment.NewLine +
+                $"AUTOPILOT: {autopilotTarget.DisplayName}";
+        }
+
+        CockpitText.Text = cockpitText;
+    }
+
+    /// <summary>
+    /// Converts a pair of opposing keys into an input of 1, -1, or 0.
+    /// </summary>
+    /// <param name="positive">
+    /// The key giving a positive input.
+    /// </param>
+    /// <param name="negative">
+    /// The key giving a negative input.
+    /// </param>
+    /// <returns>
+    /// The combined input value.
+    /// </returns>
+    private static double GetKeyAxis(
+        Key positive,
+        Key negative)
+    {
+        double value = 0;
+
+        if (Keyboard.IsKeyDown(positive))
+        {
+            value += 1;
+        }
+
+        if (Keyboard.IsKeyDown(negative))
+        {
+            value -= 1;
+        }
+
+        return value;
+    }
+}
+Code from Claude: MainWindow.xaml.cs, NearestList_SelectionChanged
+if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+{
+    return;
+}
+
+if (isPiloting)
+{
+    EngageAutopilot(reading.Star);
+    NearestList.SelectedItem = null;
+    return;
+}
+
+FlyToStar(reading.Star);
+Problems and fixes
+The first build after connecting it failed with CS0103 (EngageAutopilot does not exist) because the new code had not yet been saved into MainWindow.Flight.cs. After saving it the build succeeded.
+Test
+The build succeeded and I reported that it works. Checked (autopilot turns, flies and stops at the star; list refreshes on arrival; arrow key cancels; F off then click gives the normal flight): ______
+AI critique (written by Claude, not by me)
+The steering logic is separate from the user interface and flies the ship only through its public methods, so manual flight and autopilot share one model and it could be unit tested. Manual input takes priority, and arriving updates the nearest list so the user can hop from star to star. Only the ten stars in the list can be chosen. The ship flies in a straight line with no avoidance and does not correct roll. The 3 parsec per second limit duplicates a value in Spaceship. A target closer than 1.05 parsecs cancels at once without any message. The final approach is slow because speed is proportional to the remaining distance. The wasEngaged variable in UpdateFlight is redundant, and the method now does too much.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
