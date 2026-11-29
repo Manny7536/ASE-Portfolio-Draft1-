@@ -2590,3 +2590,1037 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+
+AI Programming Log: Feature 4, Spaceship flight model
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt and chat messages were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompt (comments in Spaceship.cs)
+// namespace starChart. Class Spaceship: flight model only, NO UI or camera code.
+// Uses System.Windows.Media.Media3D types.
+// Read-only to callers: Position, Forward, Up (unit vectors), Speed (parsecs/second).
+// Reset(position, forward, up).
+// Throttle(direction, elapsedSeconds): accelerate or brake; speed stays
+// between 0 and MaxSpeed.
+// Turn(yawInput, pitchInput, rollInput, elapsedSeconds): inputs -1..1, rotate
+// about the ship's OWN axes. Keep Forward and Up perpendicular and normalised.
+// Stop(): set speed to 0.
+// Update(elapsedSeconds): Position += Forward * Speed * elapsedSeconds.
+// Ignore zero or negative elapsed time. Named constants. XML documentation.
+Copilot Chat message: Implement the Spaceship class from the comments in #Spaceship.cs. Include all using statements. Do not change other files. Note that WPF Vector3D has no Transform method; use Matrix3D to rotate. Show the complete file.
+First response (rejected)
+Copilot did not show the code. It asked permission to run a Set-Content command that would have written the whole class as a single line. In C# the first /// would have turned the rest of that line into a comment, removing the class, and the command would also have overwritten the prompt comments. I did not allow it.
+Exact text of the rejected command (paste from Copilot Chat history): ______
+Follow-up message (correct this if you typed something different)
+Do not run any commands or edit files. Show the complete Spaceship.cs in a code block, with normal line breaks and each XML comment on its own line.
+Second response: Spaceship.cs (full file, as generated)
+using System;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Represents a spaceship flight model without UI or camera behavior.
+/// </summary>
+public sealed class Spaceship
+{
+    private const double MaxSpeed = 20;
+    private const double Acceleration = 5;
+    private const double TurnRateDegreesPerSecond = 60;
+
+    /// <summary>
+    /// Initializes a spaceship at the origin facing along the negative Z axis.
+    /// </summary>
+    public Spaceship()
+    {
+        Reset(
+            new Point3D(0, 0, 0),
+            new Vector3D(0, 0, -1),
+            new Vector3D(0, 1, 0));
+    }
+
+    /// <summary>
+    /// Gets the spaceship's position in parsecs.
+    /// </summary>
+    public Point3D Position { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized forward direction.
+    /// </summary>
+    public Vector3D Forward { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized up direction.
+    /// </summary>
+    public Vector3D Up { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's speed in parsecs per second.
+    /// </summary>
+    public double Speed { get; private set; }
+
+    /// <summary>
+    /// Resets the spaceship's position and orientation and stops it.
+    /// </summary>
+    /// <param name="position">
+    /// The new position.
+    /// </param>
+    /// <param name="forward">
+    /// The new forward direction.
+    /// </param>
+    /// <param name="up">
+    /// The new up direction.
+    /// </param>
+    public void Reset(Point3D position, Vector3D forward, Vector3D up)
+    {
+        Position = position;
+        SetOrientation(forward, up);
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Accelerates or brakes the spaceship for the elapsed time.
+    /// </summary>
+    /// <param name="direction">
+    /// An acceleration input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Throttle(double direction, double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Speed = Math.Clamp(
+            Speed + Math.Clamp(direction, -1, 1) * Acceleration * elapsedSeconds,
+            0,
+            MaxSpeed);
+    }
+
+    /// <summary>
+    /// Turns the spaceship around its own yaw, pitch, and roll axes.
+    /// </summary>
+    /// <param name="yawInput">
+    /// The yaw input between -1 and 1.
+    /// </param>
+    /// <param name="pitchInput">
+    /// The pitch input between -1 and 1.
+    /// </param>
+    /// <param name="rollInput">
+    /// The roll input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Turn(
+        double yawInput,
+        double pitchInput,
+        double rollInput,
+        double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D forward = Forward;
+        Vector3D up = Up;
+        double turnAngle = TurnRateDegreesPerSecond * elapsedSeconds;
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            up,
+            Math.Clamp(yawInput, -1, 1) * turnAngle);
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+        right.Normalize();
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            right,
+            Math.Clamp(pitchInput, -1, 1) * turnAngle);
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            forward,
+            Math.Clamp(rollInput, -1, 1) * turnAngle);
+
+        SetOrientation(forward, up);
+    }
+
+    /// <summary>
+    /// Stops the spaceship without changing its position or orientation.
+    /// </summary>
+    public void Stop()
+    {
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Moves the spaceship forward for the elapsed time.
+    /// </summary>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Update(double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Position += Forward * Speed * elapsedSeconds;
+    }
+
+    private void SetOrientation(Vector3D forward, Vector3D up)
+    {
+        if (forward.LengthSquared < double.Epsilon)
+        {
+            forward = new Vector3D(0, 0, -1);
+        }
+
+        forward.Normalize();
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+
+        if (right.LengthSquared < double.Epsilon)
+        {
+            right = Vector3D.CrossProduct(
+                forward,
+                new Vector3D(0, 1, 0));
+
+            if (right.LengthSquared < double.Epsilon)
+            {
+                right = Vector3D.CrossProduct(
+                    forward,
+                    new Vector3D(1, 0, 0));
+            }
+        }
+
+        right.Normalize();
+        up = Vector3D.CrossProduct(right, forward);
+        up.Normalize();
+
+        Forward = forward;
+        Up = up;
+    }
+
+    private static void RotateOrientation(
+        ref Vector3D forward,
+        ref Vector3D up,
+        Vector3D axis,
+        double angle)
+    {
+        if (Math.Abs(angle) < double.Epsilon)
+        {
+            return;
+        }
+
+        axis.Normalize();
+
+        Matrix3D matrix = Matrix3D.Identity;
+        matrix.Rotate(new Quaternion(axis, angle));
+
+        forward = matrix.Transform(forward);
+        up = matrix.Transform(up);
+    }
+}
+Test
+Build result: ______. The class is not yet connected to the window, so its movement has not been tested on screen.
+AI critique (written by Claude, not by me)
+The flight model is separated from the user interface and camera, state is read-only to callers, and rotations are about the ship's own axes with Forward and Up made perpendicular again after each turn. By reading the maths, positive yaw turns left, positive pitch raises the nose and positive roll banks right. MaxSpeed of 20 parsecs per second and Acceleration of 5 are far too high for a chart where neighbouring stars are 1 to 3 parsecs apart. double.Epsilon is used as a tolerance, which in practice only catches an exact zero, so a nearly parallel forward and up pair would not trigger the fallback. The private methods have no XML documentation. There are no unit tests, although the class would be easy to test.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 4, Spaceship flight model
+Date: 29 November 2026. Code generation tool and model: GitHub Copilot, GPT-5.6 Luna. The comment prompt and chat messages were suggested by Claude, which also reviewed the output. Previous commit hash: ______
+Prompt (comments in Spaceship.cs)
+// namespace starChart. Class Spaceship: flight model only, NO UI or camera code.
+// Uses System.Windows.Media.Media3D types.
+// Read-only to callers: Position, Forward, Up (unit vectors), Speed (parsecs/second).
+// Reset(position, forward, up).
+// Throttle(direction, elapsedSeconds): accelerate or brake; speed stays
+// between 0 and MaxSpeed.
+// Turn(yawInput, pitchInput, rollInput, elapsedSeconds): inputs -1..1, rotate
+// about the ship's OWN axes. Keep Forward and Up perpendicular and normalised.
+// Stop(): set speed to 0.
+// Update(elapsedSeconds): Position += Forward * Speed * elapsedSeconds.
+// Ignore zero or negative elapsed time. Named constants. XML documentation.
+Copilot Chat message: Implement the Spaceship class from the comments in #Spaceship.cs. Include all using statements. Do not change other files. Note that WPF Vector3D has no Transform method; use Matrix3D to rotate. Show the complete file.
+First response (rejected)
+Copilot did not show the code. It asked permission to run a Set-Content command that would have written the whole class as a single line. In C# the first /// would have turned the rest of that line into a comment, removing the class, and the command would also have overwritten the prompt comments. I did not allow it.
+Exact text of the rejected command (paste from Copilot Chat history): ______
+Follow-up message (correct this if you typed something different)
+Do not run any commands or edit files. Show the complete Spaceship.cs in a code block, with normal line breaks and each XML comment on its own line.
+Second response: Spaceship.cs (full file, as generated)
+using System;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Represents a spaceship flight model without UI or camera behavior.
+/// </summary>
+public sealed class Spaceship
+{
+    private const double MaxSpeed = 20;
+    private const double Acceleration = 5;
+    private const double TurnRateDegreesPerSecond = 60;
+
+    /// <summary>
+    /// Initializes a spaceship at the origin facing along the negative Z axis.
+    /// </summary>
+    public Spaceship()
+    {
+        Reset(
+            new Point3D(0, 0, 0),
+            new Vector3D(0, 0, -1),
+            new Vector3D(0, 1, 0));
+    }
+
+    /// <summary>
+    /// Gets the spaceship's position in parsecs.
+    /// </summary>
+    public Point3D Position { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized forward direction.
+    /// </summary>
+    public Vector3D Forward { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's normalized up direction.
+    /// </summary>
+    public Vector3D Up { get; private set; }
+
+    /// <summary>
+    /// Gets the spaceship's speed in parsecs per second.
+    /// </summary>
+    public double Speed { get; private set; }
+
+    /// <summary>
+    /// Resets the spaceship's position and orientation and stops it.
+    /// </summary>
+    /// <param name="position">
+    /// The new position.
+    /// </param>
+    /// <param name="forward">
+    /// The new forward direction.
+    /// </param>
+    /// <param name="up">
+    /// The new up direction.
+    /// </param>
+    public void Reset(Point3D position, Vector3D forward, Vector3D up)
+    {
+        Position = position;
+        SetOrientation(forward, up);
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Accelerates or brakes the spaceship for the elapsed time.
+    /// </summary>
+    /// <param name="direction">
+    /// An acceleration input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Throttle(double direction, double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Speed = Math.Clamp(
+            Speed + Math.Clamp(direction, -1, 1) * Acceleration * elapsedSeconds,
+            0,
+            MaxSpeed);
+    }
+
+    /// <summary>
+    /// Turns the spaceship around its own yaw, pitch, and roll axes.
+    /// </summary>
+    /// <param name="yawInput">
+    /// The yaw input between -1 and 1.
+    /// </param>
+    /// <param name="pitchInput">
+    /// The pitch input between -1 and 1.
+    /// </param>
+    /// <param name="rollInput">
+    /// The roll input between -1 and 1.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Turn(
+        double yawInput,
+        double pitchInput,
+        double rollInput,
+        double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D forward = Forward;
+        Vector3D up = Up;
+        double turnAngle = TurnRateDegreesPerSecond * elapsedSeconds;
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            up,
+            Math.Clamp(yawInput, -1, 1) * turnAngle);
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+        right.Normalize();
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            right,
+            Math.Clamp(pitchInput, -1, 1) * turnAngle);
+
+        RotateOrientation(
+            ref forward,
+            ref up,
+            forward,
+            Math.Clamp(rollInput, -1, 1) * turnAngle);
+
+        SetOrientation(forward, up);
+    }
+
+    /// <summary>
+    /// Stops the spaceship without changing its position or orientation.
+    /// </summary>
+    public void Stop()
+    {
+        Speed = 0;
+    }
+
+    /// <summary>
+    /// Moves the spaceship forward for the elapsed time.
+    /// </summary>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Update(double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Position += Forward * Speed * elapsedSeconds;
+    }
+
+    private void SetOrientation(Vector3D forward, Vector3D up)
+    {
+        if (forward.LengthSquared < double.Epsilon)
+        {
+            forward = new Vector3D(0, 0, -1);
+        }
+
+        forward.Normalize();
+
+        Vector3D right = Vector3D.CrossProduct(forward, up);
+
+        if (right.LengthSquared < double.Epsilon)
+        {
+            right = Vector3D.CrossProduct(
+                forward,
+                new Vector3D(0, 1, 0));
+
+            if (right.LengthSquared < double.Epsilon)
+            {
+                right = Vector3D.CrossProduct(
+                    forward,
+                    new Vector3D(1, 0, 0));
+            }
+        }
+
+        right.Normalize();
+        up = Vector3D.CrossProduct(right, forward);
+        up.Normalize();
+
+        Forward = forward;
+        Up = up;
+    }
+
+    private static void RotateOrientation(
+        ref Vector3D forward,
+        ref Vector3D up,
+        Vector3D axis,
+        double angle)
+    {
+        if (Math.Abs(angle) < double.Epsilon)
+        {
+            return;
+        }
+
+        axis.Normalize();
+
+        Matrix3D matrix = Matrix3D.Identity;
+        matrix.Rotate(new Quaternion(axis, angle));
+
+        forward = matrix.Transform(forward);
+        up = matrix.Transform(up);
+    }
+}
+Test
+Build result: ______. The class is not yet connected to the window, so its movement has not been tested on screen.
+AI critique (written by Claude, not by me)
+The flight model is separated from the user interface and camera, state is read-only to callers, and rotations are about the ship's own axes with Forward and Up made perpendicular again after each turn. By reading the maths, positive yaw turns left, positive pitch raises the nose and positive roll banks right. MaxSpeed of 20 parsecs per second and Acceleration of 5 are far too high for a chart where neighbouring stars are 1 to 3 parsecs apart. double.Epsilon is used as a tolerance, which in practice only catches an exact zero, so a nearly parallel forward and up pair would not trigger the fallback. The private methods have no XML documentation. There are no unit tests, although the class would be easy to test.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 4, Cockpit display
+Date: 29 November 2026. AI tools: GitHub Copilot (GPT-5.6 Luna) and Claude (Anthropic). The comment prompt and chat message were suggested by Claude. Previous commit hash: ______
+Prompt (comments for FlightReadout.cs)
+// namespace starChart. Static class FlightReadout: NO UI code.
+// Format(Point3D position, Vector3D forward, double speed,
+//        IReadOnlyList<Star> stars) returns multi-line text:
+// "FLIGHT MODE", speed in parsecs/second (2 decimals),
+// heading as bearing = atan2(Y, X) in 0..360 degrees and
+// path = asin(Z / length) in degrees,
+// nearest star to the ship (DisplayName) and its distance in light years
+// (parsecs * 3.26156). Handle an empty star list.
+// Named constants. XML documentation.
+Copilot Chat message: Implement the comments in #FlightReadout.cs using #Star.cs. Then in #MainWindow.xaml add a semi-transparent Border named CockpitPanel at the bottom left, hidden by default, containing a TextBlock named CockpitText with a monospace font. In #MainWindow.Flight.cs show the panel when flight mode starts, hide it when it ends, and set CockpitText from FlightReadout.Format in UpdateFlight. Do not run commands or edit files. Show the complete FlightReadout.cs and only the changes to the other two files, in code blocks.
+Copilot response: FlightReadout.cs
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Formats flight-mode information for display.
+/// </summary>
+public static class FlightReadout
+{
+    private const double ParsecsToLightYears = 3.26156;
+    private const double DegreesPerRadian = 180 / Math.PI;
+
+    /// <summary>
+    /// Formats the current flight state and nearest-star information.
+    /// </summary>
+    /// <param name="position">The ship's position in parsecs.</param>
+    /// <param name="forward">The ship's forward direction.</param>
+    /// <param name="speed">The ship's speed in parsecs per second.</param>
+    /// <param name="stars">The stars to search for the nearest star.</param>
+    /// <returns>A multi-line flight-mode readout.</returns>
+    public static string Format(
+        Point3D position,
+        Vector3D forward,
+        double speed,
+        IReadOnlyList<Star> stars)
+    {
+        ArgumentNullException.ThrowIfNull(stars);
+
+        double forwardLength = forward.Length;
+        double bearing = 0;
+        double path = 0;
+
+        if (forwardLength > double.Epsilon)
+        {
+            bearing = Math.Atan2(forward.Y, forward.X) * DegreesPerRadian;
+
+            if (bearing < 0)
+            {
+                bearing += 360;
+            }
+
+            path = Math.Asin(
+                Math.Clamp(forward.Z / forwardLength, -1, 1)) * DegreesPerRadian;
+        }
+
+        Star? nearestStar = null;
+        double nearestDistanceSquared = double.PositiveInfinity;
+
+        foreach (Star star in stars)
+        {
+            double dx = star.X - position.X;
+            double dy = star.Y - position.Y;
+            double dz = star.Z - position.Z;
+            double distanceSquared = dx * dx + dy * dy + dz * dz;
+
+            if (distanceSquared < nearestDistanceSquared)
+            {
+                nearestDistanceSquared = distanceSquared;
+                nearestStar = star;
+            }
+        }
+
+        StringBuilder readout = new();
+
+        readout.AppendLine("FLIGHT MODE");
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "SPEED: {0:0.00} parsecs/second",
+                speed));
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "HEADING: {0:0.00}°",
+                bearing));
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "PATH: {0:0.00}°",
+                path));
+
+        if (nearestStar is null)
+        {
+            readout.Append("NEAREST STAR: None");
+        }
+        else
+        {
+            double nearestDistanceLightYears =
+                Math.Sqrt(nearestDistanceSquared) * ParsecsToLightYears;
+
+            readout.AppendLine($"NEAREST STAR: {nearestStar.DisplayName}");
+            readout.Append(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "DISTANCE: {0:0.00} light-years",
+                    nearestDistanceLightYears));
+        }
+
+        return readout.ToString();
+    }
+}
+Copilot response: changes to MainWindow.Flight.cs
+// ToggleFlightMode, when leaving
+CockpitPanel.Visibility = Visibility.Collapsed;
+
+// ToggleFlightMode, when entering
+CockpitPanel.Visibility = Visibility.Visible;
+CockpitText.Text = FlightReadout.Format(
+    camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
+
+// UpdateFlight, after moving the camera
+CockpitText.Text = FlightReadout.Format(
+    camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
+Problems and changes
+The Copilot response did not include the MainWindow.xaml change, and its changes to MainWindow.Flight.cs were fragments that I was unsure where to place. Claude merged them into the complete file, added using System.Windows, and wrote the XAML panel below.
+Code from Claude: MainWindow.xaml
+<Border x:Name="CockpitPanel" Visibility="Collapsed" HorizontalAlignment="Left"
+        VerticalAlignment="Bottom" Margin="10" Padding="10" Background="#AA202020">
+    <TextBlock x:Name="CockpitText" Foreground="LightGreen"
+               FontFamily="Consolas" FontSize="13" />
+</Border>
+Test
+The application built and ran. Screenshot 1: the cockpit panel at the bottom left showing FLIGHT MODE, SPEED 0.00 parsecs/second, HEADING 0.00, PATH -21.96, NEAREST STAR GJ 3684 and DISTANCE 4.37 light-years.
+Known-value check (press F straight after the opening flight; expected path -90.00, nearest Gl 445, 3.52 light-years, calculated by Claude from bigstarchart.csv). Result: ______
+Other checks (speed rises with W up to 3.00, X stops, values change when turning, F hides the panel): ______
+AI critique (written by Claude, not by me)
+The text is built in a class with no UI code, so it could be unit tested, and numbers are formatted consistently. The light-year constant and the bearing and path calculation duplicate what StarNavigator already does and should be shared. All 2000 stars are searched and the text rebuilt every rendered frame, even when nothing has changed. When the ship points straight along the Z axis the heading has no real meaning but is still shown. The nearest-stars list on the right still refers to the last chart star while flying, which can confuse next to the cockpit reading.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
+
+
+AI Programming Log: Feature 4, Autopilot
+Date: 29 November 2026. AI tools: GitHub Copilot (GPT-5.6 Luna) and Claude (Anthropic). The comment prompt and chat messages were suggested by Claude, which also reviewed the output. Previous commit hash: 951bdde
+Prompt 1 (comments in Autopilot.cs)
+// namespace starChart. Class Autopilot: steering logic only, NO UI code.
+// Read-only to callers: Star? Target, bool IsEngaged.
+// Engage(Star target). Cancel().
+// Update(Spaceship ship, double elapsedSeconds): do nothing if not engaged
+// or elapsed time <= 0. Direction = target position - ship.Position.
+// right = cross(ship.Forward, ship.Up). Take dot products of the direction
+// with right, ship.Up and ship.Forward as x, y, z.
+// Yaw error = atan2(-x, z) in degrees (positive = left).
+// Pitch error = atan2(y, sqrt(x*x + z*z)) in degrees (positive = nose up).
+// Turn inputs = error / 30 degrees, clamped to -1..1.
+// Stop 1 parsec from the star: remaining = distance - 1.
+// If remaining <= 0.05: ship.Stop() and Cancel().
+// Otherwise desired speed = clamp(0.3 * remaining, 0.1, 3), or 0 while
+// either angle error is over 30 degrees. Throttle +1 or -1 towards it.
+// Then call ship.Turn and ship.Throttle. Do NOT call ship.Update.
+// Named constants. XML documentation.
+Copilot Chat message: Implement the comments in #Autopilot.cs using #Spaceship.cs and #Star.cs. Do not change other files or run commands. Show only the complete Autopilot.cs in one code block, with all using statements.
+Response 1: Autopilot.cs
+using System;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Provides steering logic for automatically flying a spaceship toward a star.
+/// </summary>
+public sealed class Autopilot
+{
+    private const double StopDistanceParsecs = 1;
+    private const double ArrivalToleranceParsecs = 0.05;
+    private const double MaximumSteeringAngleDegrees = 30;
+    private const double DesiredSpeedFactor = 0.3;
+    private const double MinimumDesiredSpeed = 0.1;
+    private const double MaximumDesiredSpeed = 3;
+    private const double RadiansToDegrees = 180 / Math.PI;
+
+    /// <summary>
+    /// Gets the current target star.
+    /// </summary>
+    public Star? Target { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the autopilot is engaged.
+    /// </summary>
+    public bool IsEngaged { get; private set; }
+
+    /// <summary>
+    /// Engages the autopilot for a target star.
+    /// </summary>
+    /// <param name="target">
+    /// The star to approach.
+    /// </param>
+    public void Engage(Star target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        Target = target;
+        IsEngaged = true;
+    }
+
+    /// <summary>
+    /// Cancels the autopilot and clears its target.
+    /// </summary>
+    public void Cancel()
+    {
+        Target = null;
+        IsEngaged = false;
+    }
+
+    /// <summary>
+    /// Steers the spaceship toward the target for the elapsed time.
+    /// </summary>
+    /// <param name="ship">
+    /// The spaceship to control.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The elapsed time in seconds.
+    /// </param>
+    public void Update(Spaceship ship, double elapsedSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(ship);
+
+        if (!IsEngaged || Target is null || elapsedSeconds <= 0)
+        {
+            return;
+        }
+
+        Vector3D direction = new(
+            Target.X - ship.Position.X,
+            Target.Y - ship.Position.Y,
+            Target.Z - ship.Position.Z);
+
+        double distance = direction.Length;
+        double remaining = distance - StopDistanceParsecs;
+
+        if (remaining <= ArrivalToleranceParsecs)
+        {
+            ship.Stop();
+            Cancel();
+            return;
+        }
+
+        Vector3D right = Vector3D.CrossProduct(ship.Forward, ship.Up);
+        right.Normalize();
+
+        double x = Vector3D.DotProduct(direction, right);
+        double y = Vector3D.DotProduct(direction, ship.Up);
+        double z = Vector3D.DotProduct(direction, ship.Forward);
+
+        double yawError =
+            Math.Atan2(-x, z) * RadiansToDegrees;
+
+        double pitchError =
+            Math.Atan2(y, Math.Sqrt(x * x + z * z)) * RadiansToDegrees;
+
+        double yawInput = Math.Clamp(
+            yawError / MaximumSteeringAngleDegrees,
+            -1,
+            1);
+
+        double pitchInput = Math.Clamp(
+            pitchError / MaximumSteeringAngleDegrees,
+            -1,
+            1);
+
+        bool angleTooLarge =
+            Math.Abs(yawError) > MaximumSteeringAngleDegrees ||
+            Math.Abs(pitchError) > MaximumSteeringAngleDegrees;
+
+        double desiredSpeed = angleTooLarge
+            ? 0
+            : Math.Clamp(
+                DesiredSpeedFactor * remaining,
+                MinimumDesiredSpeed,
+                MaximumDesiredSpeed);
+
+        double throttleInput = desiredSpeed > ship.Speed
+            ? 1
+            : desiredSpeed < ship.Speed
+                ? -1
+                : 0;
+
+        ship.Turn(
+            yawInput,
+            pitchInput,
+            0,
+            elapsedSeconds);
+
+        ship.Throttle(
+            throttleInput,
+            elapsedSeconds);
+    }
+}
+Prompt 2
+Update #MainWindow.Flight.cs to use #Autopilot.cs. Add an Autopilot field and a method EngageAutopilot(Star target). In UpdateFlight, if any of W, S, X, Q, E or an arrow key is held, cancel the autopilot and fly manually; otherwise, when it is engaged, call autopilot.Update instead of the manual Throttle and Turn. Always call spaceship.Update afterwards. When the autopilot arrives, set currentStar to its target and call UpdateNearestList. While engaged, append a new line "AUTOPILOT: " plus the target's DisplayName to the cockpit text. Cancel it when leaving flight mode. Keep everything else the same. Do not run commands or edit files. Show the COMPLETE file in one code block.
+Response 2: MainWindow.Flight.cs
+using System;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Flight mode: piloting the spaceship through the star chart.
+/// </summary>
+public partial class MainWindow
+{
+    private readonly Spaceship spaceship = new();
+    private readonly Autopilot autopilot = new();
+    private bool isPiloting;
+
+    /// <summary>
+    /// Toggles spaceship flight mode unless an animated camera flight is active.
+    /// </summary>
+    private void ToggleFlightMode()
+    {
+        if (isFlying)
+        {
+            return;
+        }
+
+        if (isPiloting)
+        {
+            autopilot.Cancel();
+            spaceship.Stop();
+            isPiloting = false;
+            CockpitPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (Viewport.Camera is PerspectiveCamera camera)
+        {
+            spaceship.Reset(
+                camera.Position,
+                camera.LookDirection,
+                camera.UpDirection);
+
+            isPiloting = true;
+            CockpitPanel.Visibility = Visibility.Visible;
+            CockpitText.Text = FlightReadout.Format(
+                camera.Position,
+                camera.LookDirection,
+                spaceship.Speed,
+                loadedStars);
+        }
+    }
+
+    /// <summary>
+    /// Engages the autopilot for a target star.
+    /// </summary>
+    /// <param name="target">
+    /// The star to approach.
+    /// </param>
+    private void EngageAutopilot(Star target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        if (!isPiloting || isFlying)
+        {
+            return;
+        }
+
+        autopilot.Engage(target);
+    }
+
+    /// <summary>
+    /// Applies held flight keys, updates the spaceship, and moves the camera.
+    /// </summary>
+    /// <param name="camera">
+    /// The camera that follows the spaceship.
+    /// </param>
+    /// <param name="elapsedSeconds">
+    /// The time since the previous frame.
+    /// </param>
+    private void UpdateFlight(
+        PerspectiveCamera camera,
+        double elapsedSeconds)
+    {
+        if (!isPiloting)
+        {
+            return;
+        }
+
+        bool manualInput =
+            Keyboard.IsKeyDown(Key.W) ||
+            Keyboard.IsKeyDown(Key.S) ||
+            Keyboard.IsKeyDown(Key.X) ||
+            Keyboard.IsKeyDown(Key.Q) ||
+            Keyboard.IsKeyDown(Key.E) ||
+            Keyboard.IsKeyDown(Key.Left) ||
+            Keyboard.IsKeyDown(Key.Right) ||
+            Keyboard.IsKeyDown(Key.Up) ||
+            Keyboard.IsKeyDown(Key.Down);
+
+        if (manualInput)
+        {
+            if (autopilot.IsEngaged)
+            {
+                autopilot.Cancel();
+            }
+
+            if (Keyboard.IsKeyDown(Key.X))
+            {
+                spaceship.Stop();
+            }
+            else
+            {
+                spaceship.Throttle(
+                    GetKeyAxis(Key.W, Key.S),
+                    elapsedSeconds);
+            }
+
+            spaceship.Turn(
+                GetKeyAxis(Key.Left, Key.Right),
+                GetKeyAxis(Key.Up, Key.Down),
+                GetKeyAxis(Key.E, Key.Q),
+                elapsedSeconds);
+        }
+        else if (autopilot.IsEngaged)
+        {
+            Star? target = autopilot.Target;
+            bool wasEngaged = autopilot.IsEngaged;
+
+            autopilot.Update(spaceship, elapsedSeconds);
+
+            if (wasEngaged &&
+                !autopilot.IsEngaged &&
+                target is not null)
+            {
+                currentStar = target;
+                UpdateNearestList();
+            }
+        }
+
+        spaceship.Update(elapsedSeconds);
+
+        camera.Position = spaceship.Position;
+        camera.LookDirection = spaceship.Forward;
+        camera.UpDirection = spaceship.Up;
+
+        string cockpitText = FlightReadout.Format(
+            camera.Position,
+            camera.LookDirection,
+            spaceship.Speed,
+            loadedStars);
+
+        if (autopilot.IsEngaged &&
+            autopilot.Target is Star autopilotTarget)
+        {
+            cockpitText +=
+                Environment.NewLine +
+                $"AUTOPILOT: {autopilotTarget.DisplayName}";
+        }
+
+        CockpitText.Text = cockpitText;
+    }
+
+    /// <summary>
+    /// Converts a pair of opposing keys into an input of 1, -1, or 0.
+    /// </summary>
+    /// <param name="positive">
+    /// The key giving a positive input.
+    /// </param>
+    /// <param name="negative">
+    /// The key giving a negative input.
+    /// </param>
+    /// <returns>
+    /// The combined input value.
+    /// </returns>
+    private static double GetKeyAxis(
+        Key positive,
+        Key negative)
+    {
+        double value = 0;
+
+        if (Keyboard.IsKeyDown(positive))
+        {
+            value += 1;
+        }
+
+        if (Keyboard.IsKeyDown(negative))
+        {
+            value -= 1;
+        }
+
+        return value;
+    }
+}
+Code from Claude: MainWindow.xaml.cs, NearestList_SelectionChanged
+if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+{
+    return;
+}
+
+if (isPiloting)
+{
+    EngageAutopilot(reading.Star);
+    NearestList.SelectedItem = null;
+    return;
+}
+
+FlyToStar(reading.Star);
+Problems and fixes
+The first build after connecting it failed with CS0103 (EngageAutopilot does not exist) because the new code had not yet been saved into MainWindow.Flight.cs. After saving it the build succeeded.
+Test
+The build succeeded and I reported that it works. Checked (autopilot turns, flies and stops at the star; list refreshes on arrival; arrow key cancels; F off then click gives the normal flight): ______
+AI critique (written by Claude, not by me)
+The steering logic is separate from the user interface and flies the ship only through its public methods, so manual flight and autopilot share one model and it could be unit tested. Manual input takes priority, and arriving updates the nearest list so the user can hop from star to star. Only the ten stars in the list can be chosen. The ship flies in a straight line with no avoidance and does not correct roll. The 3 parsec per second limit duplicates a value in Spaceship. A target closer than 1.05 parsecs cancels at once without any message. The final approach is slow because speed is proportional to the remaining distance. The wasEngaged variable in UpdateFlight is redundant, and the method now does too much.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______
