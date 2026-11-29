@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Media3D;
 
@@ -9,10 +10,10 @@ public partial class MainWindow
     private readonly Spaceship spaceship = new();
     private bool isPiloting;
 
-    /// <summary>Switches between chart view and piloting, except during an animated flight.</summary>
+    /// <summary>Toggles spaceship flight mode unless an animated camera flight is active.</summary>
     private void ToggleFlightMode()
     {
-        if (isFlying || Viewport.Camera is not PerspectiveCamera camera)
+        if (isFlying)
         {
             return;
         }
@@ -21,11 +22,18 @@ public partial class MainWindow
         {
             spaceship.Stop();
             isPiloting = false;
+            CockpitPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
-        spaceship.Reset(camera.Position, camera.LookDirection, camera.UpDirection);
-        isPiloting = true;
+        if (Viewport.Camera is PerspectiveCamera camera)
+        {
+            spaceship.Reset(camera.Position, camera.LookDirection, camera.UpDirection);
+            isPiloting = true;
+            CockpitPanel.Visibility = Visibility.Visible;
+            CockpitText.Text = FlightReadout.Format(
+                camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
+        }
     }
 
     /// <summary>Applies the held flight keys, moves the ship and moves the camera with it.</summary>
@@ -57,6 +65,9 @@ public partial class MainWindow
         camera.Position = spaceship.Position;
         camera.LookDirection = spaceship.Forward;
         camera.UpDirection = spaceship.Up;
+
+        CockpitText.Text = FlightReadout.Format(
+            camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
     }
 
     /// <summary>Converts a pair of opposing keys into an input of 1, -1 or 0.</summary>

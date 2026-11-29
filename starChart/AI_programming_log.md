@@ -3091,3 +3091,156 @@ Changes I made
 ______
 Commit (message and hash)
 ______
+
+
+AI Programming Log: Feature 4, Cockpit display
+Date: 29 November 2026. AI tools: GitHub Copilot (GPT-5.6 Luna) and Claude (Anthropic). The comment prompt and chat message were suggested by Claude. Previous commit hash: ______
+Prompt (comments for FlightReadout.cs)
+// namespace starChart. Static class FlightReadout: NO UI code.
+// Format(Point3D position, Vector3D forward, double speed,
+//        IReadOnlyList<Star> stars) returns multi-line text:
+// "FLIGHT MODE", speed in parsecs/second (2 decimals),
+// heading as bearing = atan2(Y, X) in 0..360 degrees and
+// path = asin(Z / length) in degrees,
+// nearest star to the ship (DisplayName) and its distance in light years
+// (parsecs * 3.26156). Handle an empty star list.
+// Named constants. XML documentation.
+Copilot Chat message: Implement the comments in #FlightReadout.cs using #Star.cs. Then in #MainWindow.xaml add a semi-transparent Border named CockpitPanel at the bottom left, hidden by default, containing a TextBlock named CockpitText with a monospace font. In #MainWindow.Flight.cs show the panel when flight mode starts, hide it when it ends, and set CockpitText from FlightReadout.Format in UpdateFlight. Do not run commands or edit files. Show the complete FlightReadout.cs and only the changes to the other two files, in code blocks.
+Copilot response: FlightReadout.cs
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Windows.Media.Media3D;
+
+namespace starChart;
+
+/// <summary>
+/// Formats flight-mode information for display.
+/// </summary>
+public static class FlightReadout
+{
+    private const double ParsecsToLightYears = 3.26156;
+    private const double DegreesPerRadian = 180 / Math.PI;
+
+    /// <summary>
+    /// Formats the current flight state and nearest-star information.
+    /// </summary>
+    /// <param name="position">The ship's position in parsecs.</param>
+    /// <param name="forward">The ship's forward direction.</param>
+    /// <param name="speed">The ship's speed in parsecs per second.</param>
+    /// <param name="stars">The stars to search for the nearest star.</param>
+    /// <returns>A multi-line flight-mode readout.</returns>
+    public static string Format(
+        Point3D position,
+        Vector3D forward,
+        double speed,
+        IReadOnlyList<Star> stars)
+    {
+        ArgumentNullException.ThrowIfNull(stars);
+
+        double forwardLength = forward.Length;
+        double bearing = 0;
+        double path = 0;
+
+        if (forwardLength > double.Epsilon)
+        {
+            bearing = Math.Atan2(forward.Y, forward.X) * DegreesPerRadian;
+
+            if (bearing < 0)
+            {
+                bearing += 360;
+            }
+
+            path = Math.Asin(
+                Math.Clamp(forward.Z / forwardLength, -1, 1)) * DegreesPerRadian;
+        }
+
+        Star? nearestStar = null;
+        double nearestDistanceSquared = double.PositiveInfinity;
+
+        foreach (Star star in stars)
+        {
+            double dx = star.X - position.X;
+            double dy = star.Y - position.Y;
+            double dz = star.Z - position.Z;
+            double distanceSquared = dx * dx + dy * dy + dz * dz;
+
+            if (distanceSquared < nearestDistanceSquared)
+            {
+                nearestDistanceSquared = distanceSquared;
+                nearestStar = star;
+            }
+        }
+
+        StringBuilder readout = new();
+
+        readout.AppendLine("FLIGHT MODE");
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "SPEED: {0:0.00} parsecs/second",
+                speed));
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "HEADING: {0:0.00}°",
+                bearing));
+        readout.AppendLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "PATH: {0:0.00}°",
+                path));
+
+        if (nearestStar is null)
+        {
+            readout.Append("NEAREST STAR: None");
+        }
+        else
+        {
+            double nearestDistanceLightYears =
+                Math.Sqrt(nearestDistanceSquared) * ParsecsToLightYears;
+
+            readout.AppendLine($"NEAREST STAR: {nearestStar.DisplayName}");
+            readout.Append(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "DISTANCE: {0:0.00} light-years",
+                    nearestDistanceLightYears));
+        }
+
+        return readout.ToString();
+    }
+}
+Copilot response: changes to MainWindow.Flight.cs
+// ToggleFlightMode, when leaving
+CockpitPanel.Visibility = Visibility.Collapsed;
+
+// ToggleFlightMode, when entering
+CockpitPanel.Visibility = Visibility.Visible;
+CockpitText.Text = FlightReadout.Format(
+    camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
+
+// UpdateFlight, after moving the camera
+CockpitText.Text = FlightReadout.Format(
+    camera.Position, camera.LookDirection, spaceship.Speed, loadedStars);
+Problems and changes
+The Copilot response did not include the MainWindow.xaml change, and its changes to MainWindow.Flight.cs were fragments that I was unsure where to place. Claude merged them into the complete file, added using System.Windows, and wrote the XAML panel below.
+Code from Claude: MainWindow.xaml
+<Border x:Name="CockpitPanel" Visibility="Collapsed" HorizontalAlignment="Left"
+        VerticalAlignment="Bottom" Margin="10" Padding="10" Background="#AA202020">
+    <TextBlock x:Name="CockpitText" Foreground="LightGreen"
+               FontFamily="Consolas" FontSize="13" />
+</Border>
+Test
+The application built and ran. Screenshot 1: the cockpit panel at the bottom left showing FLIGHT MODE, SPEED 0.00 parsecs/second, HEADING 0.00, PATH -21.96, NEAREST STAR GJ 3684 and DISTANCE 4.37 light-years.
+Known-value check (press F straight after the opening flight; expected path -90.00, nearest Gl 445, 3.52 light-years, calculated by Claude from bigstarchart.csv). Result: ______
+Other checks (speed rises with W up to 3.00, X stops, values change when turning, F hides the panel): ______
+AI critique (written by Claude, not by me)
+The text is built in a class with no UI code, so it could be unit tested, and numbers are formatted consistently. The light-year constant and the bearing and path calculation duplicate what StarNavigator already does and should be shared. All 2000 stars are searched and the text rebuilt every rendered frame, even when nothing has changed. When the ship points straight along the Z axis the heading has no real meaning but is still shown. The nearest-stars list on the right still refers to the last chart star while flying, which can confuse next to the cockpit reading.
+My critique (in my own words)
+______
+Changes I made
+______
+Commit (message and hash)
+______

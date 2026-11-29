@@ -49,5 +49,17 @@
                 </ListBox>
             </StackPanel>
         </Border>
+		<Border x:Name="CockpitPanel"
+        Visibility="Collapsed"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Bottom"
+        Margin="10"
+        Padding="10"
+        Background="#AA202020">
+			<TextBlock x:Name="CockpitText"
+					   Foreground="LightGreen"
+					   FontFamily="Consolas"
+					   FontSize="13" />
+		</Border>
     </Grid>
 </Window>
