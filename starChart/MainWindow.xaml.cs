@@ -168,8 +168,15 @@ public partial class MainWindow : Window
     /// <param name="e">The selection-change event data.</param>
     private void NearestList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (isPiloting || isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+        if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
         {
+            return;
+        }
+
+        if (isPiloting)
+        {
+            EngageAutopilot(reading.Star);
+            NearestList.SelectedItem = null;
             return;
         }
 
