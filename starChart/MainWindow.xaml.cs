@@ -78,7 +78,9 @@ public partial class MainWindow : Window
         TimeSpan renderingTime = renderingEventArgs.RenderingTime;
         if (lastDustUpdateTime is TimeSpan previousTime)
         {
-            dustField.Update(camera, (renderingTime - previousTime).TotalSeconds);
+            double elapsedSeconds = (renderingTime - previousTime).TotalSeconds;
+            UpdateFlight(camera, elapsedSeconds);
+            dustField.Update(camera, elapsedSeconds);
         }
 
         lastDustUpdateTime = renderingTime;
@@ -166,7 +168,7 @@ public partial class MainWindow : Window
     /// <param name="e">The selection-change event data.</param>
     private void NearestList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
+        if (isPiloting || isFlying || NearestList.SelectedItem is not StarNavigator.StarReading reading)
         {
             return;
         }
@@ -200,6 +202,23 @@ public partial class MainWindow : Window
     private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (isFlying)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == System.Windows.Input.Key.F)
+        {
+            if (!e.IsRepeat)
+            {
+                ToggleFlightMode();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (isPiloting)
         {
             e.Handled = true;
             return;
