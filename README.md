@@ -1,6 +1,6 @@
 # ASE-Portfolio-Draft1-
 
-'''// Namespace: starChart (WPF, .NET 10)
+''' // Namespace: starChart (WPF, .NET 10)
 // Star: one row from an HYG-style star catalogue CSV.
 // Do not load files here.
 
@@ -14,4 +14,4 @@
 
 // Naming and multiple systems: bayer, flam, con, comp_primary.
 
-// Add XML documentation to every public member.'''
+// Add XML documentation to every public member. '''
