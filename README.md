@@ -46,8 +46,9 @@ Star.cs class was created within the StarChart3D.Models, where following instruc
 ```
 
 ### Copilot Promt 1
-``` Implement the Star class in this file by following its comments. Keep my comments, and don't add anything they don't ask for. Don't load or parse files, and don't generate names. After the code, briefly explain your design choices and list any assumptions you made.
-```
+```Implement the Star class in this file by following its comments. Keep my comments, and don't add anything they don't ask for. Don't load or parse files, and don't generate names. After the code, briefly explain your design choices and list any assumptions you made.```
+
+
 ### Copilot Response 1
 ```// Namespace: StarChart3D.Models (WPF, .NET 10)
 // Star: one row from an HYG-style star catalogue CSV.
