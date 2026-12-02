@@ -16,10 +16,8 @@ AI tools: GitHub Copilot (model: GPT-5.6 Luna)
 ---
 ## 1.1 Star class implementation
 
-Star.cs class was created within the models where following instructions were entered as comments.
-
 ### Star.cs 
-
+Star.cs class was created within the models where following instructions were entered as comments.
 ``` 
 // Namespace: StarChart3D.Models (WPF, .NET 10)
 // Star: one row from an HYG-style star catalogue CSV.
