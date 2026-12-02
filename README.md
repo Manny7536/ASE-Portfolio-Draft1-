@@ -542,7 +542,7 @@ The 18-parameter constructor and the handling of unknown-distance positions will
 
 Validation for `mag`, `absmag`, `ci`, and `lum`, the `<exception>` documentation, and the redundant reassignment are minor issues. They are recorded here as known weaknesses.
 
-The next step is to commit and test this version, then create `StarCollection.cs`, write its design comments, and use Copilot to generate code that reads  2,500 stars from the both CSV files.
+The next step is to commit and test this version, then create an xUnit test project using Copilot to test the `Star` class.
 
 ### Copilot Prompt 3
 
@@ -550,15 +550,163 @@ The next step is to commit and test this version, then create `StarCollection.cs
 Create an xUnit test project next to StarChart3D that tests the Star class. Test that 1 parsec gives about 3.26156 light years, a dist of 100000 or more gives null for both distances, blank or whitespace text becomes null, omitted optional numbers stay null, text is trimmed, and a negative distance or NaN or infinite coordinates throw ArgumentOutOfRangeException. Add the test project to the solution.
 ```
 
-
 ### Copilot Response 3
 
+Copilot created a new test directory named `StarChart3D.Tests` beside the main `StarChart3D` project. It added `StarTests.cs`, which contains unit tests for the `Star` class, and created `StarChart3D.Tests.csproj`, which configures the xUnit test project and adds a reference to the main project.
+
 <details>
-<summary>Click to expand: Generated <code>Star.cs</code> code</summary>
+<summary>Click to expand: Generated test project files</summary>
+
+`StarChart3D.Tests/StarTests.cs`
 
 ```csharp
+using StarChart3D.Models;
 
+using Xunit;
+
+namespace StarChart3D.Tests;
+
+public sealed class StarTests
+{
+    [Fact]
+    public void OneParsecIsConvertedToLightYears()
+    {
+        var star = new Star(1, 0, 0, 0, dist: 1);
+
+        Assert.Equal(1, star.Dist);
+        Assert.InRange(star.DistanceLightYears!.Value, 3.26155, 3.26157);
+    }
+
+    [Theory]
+    [InlineData(100000d)]
+    [InlineData(100001d)]
+    public void DistancesOf100000OrMoreAreUnknown(double distance)
+    {
+        var star = new Star(1, 0, 0, 0, dist: distance);
+
+        Assert.Null(star.Dist);
+        Assert.Null(star.DistanceLightYears);
+    }
+
+    [Fact]
+    public void BlankOrWhitespaceTextIsNull()
+    {
+        var star = new Star(
+            1,
+            0,
+            0,
+            0,
+            proper: " ",
+            gl: "\t",
+            spect: "\r\n",
+            bayer: "   ",
+            con: "");
+
+        Assert.Null(star.Proper);
+        Assert.Null(star.Gl);
+        Assert.Null(star.Spect);
+        Assert.Null(star.Bayer);
+        Assert.Null(star.Con);
+    }
+
+    [Fact]
+    public void OmittedOptionalNumbersRemainNull()
+    {
+        var star = new Star(1, 0, 0, 0);
+
+        Assert.Null(star.Hip);
+        Assert.Null(star.Hd);
+        Assert.Null(star.Dist);
+        Assert.Null(star.Mag);
+        Assert.Null(star.Absmag);
+        Assert.Null(star.Ci);
+        Assert.Null(star.Lum);
+        Assert.Null(star.Flam);
+        Assert.Null(star.CompPrimary);
+    }
+
+    [Fact]
+    public void OptionalTextIsTrimmed()
+    {
+        var star = new Star(
+            1,
+            0,
+            0,
+            0,
+            proper: "  Sirius  ",
+            gl: " GL 1 ",
+            spect: " A1V ",
+            bayer: " Alpha ",
+            con: " CMa ");
+
+        Assert.Equal("Sirius", star.Proper);
+        Assert.Equal("GL 1", star.Gl);
+        Assert.Equal("A1V", star.Spect);
+        Assert.Equal("Alpha", star.Bayer);
+        Assert.Equal("CMa", star.Con);
+    }
+
+    [Fact]
+    public void NegativeDistanceThrowsArgumentOutOfRangeException()
+    {
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Star(1, 0, 0, 0, dist: -1));
+
+        Assert.Equal("dist", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void NonFiniteCoordinatesThrowArgumentOutOfRangeException(double coordinate)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Star(1, coordinate, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Star(1, 0, coordinate, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Star(1, 0, 0, coordinate));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void NonFiniteDistanceThrowsArgumentOutOfRangeException(double distance)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Star(1, 0, 0, 0, dist: distance));
+    }
+}
 ```
+
+`StarChart3D.Tests/StarChart3D.Tests.csproj`
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StarChart3D\src\StarChart3D.csproj" />
+  </ItemGroup>
+
+</Project>
+```
+
 </details>
 
 ## Evaluation of Copilot Response 3
