@@ -67,6 +67,7 @@ dotnet run --project StarChart3D/StarChart3D.csproj
 
 # Run unit tests
 dotnet test StarChart3D.Tests/StarChart3D.Tests.csproj
+```
 
 
 ## Assignment 2: BOOSE Programming Language interpreter
