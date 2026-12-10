@@ -35,7 +35,7 @@ I used **GitHub Copilot (model GPT-5.6 Luna)** as my primary AI programming assi
 - The monthly token budget was sufficient for the project.
 
 **How I used it:**
-I treated the AI as a code  generator. For each sub-facility I wrote design comments in the source file, prompted Copilot to implement them, then reviewed, critiqued, tested, and corrected the output before committing. Every prompt, full response, critique, and commit reference is recorded in `AI_programming_log.md`.
+I treated the Github Copilot AI as a code  generator. For each sub-facility I wrote design comments in the source file, attached the necessary source files to github add refrences, prompted Copilot to implement them, then reviewed, critiqued, tested, and corrected the output before committing. The critique step is where most of the work went: the AI produced plausible code that still had bugs, flawed assumptions, and gaps, and I recorded each of these in the log. Every prompt, full response, critique, and commit reference is recorded in `AI_programming_log.md`.
 
 **Declaration:** All AI-generated code was reviewed, tested, and where necessary corrected. AI output is documented transparently in the logs and acknowledged.
 
@@ -58,17 +58,25 @@ I treated the AI as a code  generator. For each sub-facility I wrote design comm
 - Branch structure: `main`, `feature1-create-star-chart`, `feature2-visualising-star-chart`, `feature3-3d_movement`, `feature4-additional-facilities`
 
 **Build, run, test**
+
+First, open a terminal in the repository root, which is the `2026aseassignment-aseportfolio-manny7536` folder (the one containing this README). If you have just cloned the repo, for example into `C:\Users\<your-username>\source\repos`, move into it with:
+
 ```bash
-# Build
-dotnet build StarChart3D/StarChart3D.csproj
-
-# Run the application
-dotnet run --project StarChart3D/StarChart3D.csproj
-
-# Run unit tests
-dotnet test StarChart3D.Tests/StarChart3D.Tests.csproj
+cd 2026aseassignment-aseportfolio-manny7536
 ```
 
+Then run the following from that folder:
+
+```bash
+# Build
+dotnet build 01Assignment1_AIprogramming_3DstarChart/StarChart3D.slnx
+
+# Run unit tests
+dotnet test 01Assignment1_AIprogramming_3DstarChart/StarChart3D.slnx
+
+# Run the application
+dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/StarChart3D.csproj
+```
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
