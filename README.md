@@ -1,7 +1,5 @@
 # Advanced Software Engineering
 ## Semester 1 2026
-
-Fill in your details and get them correct, delete this line when done. Correctly filling in ReadMe.md is generously part of the marking scheme!
 # Name: Subash Shah
 # Group: 'E'
 # Course: Advanced Software Engineering
