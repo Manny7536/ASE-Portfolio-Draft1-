@@ -39,6 +39,35 @@ I treated the AI as a code  generator. For each sub-facility I wrote design comm
 
 **Declaration:** All AI-generated code was reviewed, tested, and where necessary corrected. AI output is documented transparently in the logs and acknowledged.
 
+### 4. Environment setup
+
+**Operating system and IDE**
+- Windows
+- Visual Studio (WPF workload installed)
+
+**.NET**
+- .NET SDK 10 (`net10.0-windows` target)
+- Nullable reference types and implicit usings enabled
+
+**AI tooling**
+- **GitHub Copilot** extension, model **GPT-5.6 Luna**
+- **ChatGPT** used via browser for domain research
+
+**Repository**
+- Cloned from the **ASE Classroom50 Classroom** repo
+- Branch structure: `main`, `feature1-create-star-chart`, `feature2-visualising-star-chart`, `feature3-3d_movement`, `feature4-additional-facilities`
+
+**Build, run, test**
+```bash
+# Build
+dotnet build StarChart3D/StarChart3D.csproj
+
+# Run the application
+dotnet run --project StarChart3D/StarChart3D.csproj
+
+# Run unit tests
+dotnet test StarChart3D.Tests/StarChart3D.Tests.csproj
+
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
