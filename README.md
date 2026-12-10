@@ -77,6 +77,32 @@ dotnet test 01Assignment1_AIprogramming_3DstarChart/StarChart3D.slnx
 # Run the application
 dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/StarChart3D.csproj
 ```
+## What the Application Does
+
+- **Loads real star data**: 2000 stars from `bigstarchart.csv`, merged with `starchart.csv` into one collection of 2411 stars. 88 duplicate IDs are skipped, and the first file wins.
+- **Generates catalogue display names** for stars without proper names, using the precedence: Proper, Bayer with constellation, Flamsteed with constellation, Gliese, HD, HIP, then `Star {Id}`.
+- **Renders stars in 3D** as small octahedra grouped by spectral class colour:
+  - O: blue
+  - B: light blue
+  - A: white
+  - F: light yellow
+  - G: yellow
+  - K: orange
+  - M: red
+  - White dwarf: light cyan
+  - Unknown: grey
+- **Filters** with an "Only named stars" toggle. The Display panel shows how many stars are drawn.
+- **Camera controls**: orbit with left mouse drag, pan with right mouse drag, zoom with the wheel, arrows and WASD and QE with the keyboard, and Home to reset.
+- **Smooth camera flight** with `FlyTo`, using smoothstep easing and a `FlightCompleted` event. The camera flies in at the start, and flies to any star chosen from the scene, the nearest-stars list or the search.
+- **Nearest-stars panel** lists the ten nearest stars with distance (ly), bearing (°) and path (°). Clicking one flies to it and makes it the current star.
+- **Search box** in a header bar finds stars by display name, proper name, Bayer with constellation, Gliese, HD and HIP. Matches are ranked exact, then prefix, then contains, and up to eight suggestions appear in a scrollable list. Down and Up move through them, Enter or a click flies to the chosen star, and Escape clears the box.
+- **Star selection** by clicking a star in the 3D view. A gold ring marks the selected star.
+- **Selected-star bar** shows the distance, bearing and path from the current star to the selected star, plus an info card with spectral class, apparent magnitude and luminosity. Unknown values are shown as "unknown".
+- **Labels** are pooled text labels for the nearest named stars, and can be toggled on and off.
+- **Compass** is a ring with an arrow and an "N" showing the screen direction of the north celestial pole.
+- **Spectral legend** above the bottom bar, with a swatch for each colour class.
+- **Dust animation** of 500 specks in a wrapped cube around the camera, with motion streaks proportional to relative velocity and edge fading.
+- **Error handling**: unhandled exceptions and errors in the search handlers are written to `crash-log.txt` beside the executable.
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
