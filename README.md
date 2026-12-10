@@ -10,20 +10,8 @@ Fill in your details and get them correct, delete this line when done. Correctly
 
 ### [YouTube Demo Link for Assignment2](https://insertYourLinkHere)
 
-Feel free to delete any of the information below to tidy up your readme, but do not delete the above information as it is used for marking and do not delete any files in the repo as some are used for building documentation for your assignments.
+---
 
-
-[Details on how to create a project in these repo directories.](https://github.com/LeedsBeckettUniversityASE/ASEresources/blob/main/VisualStudioProjects.md)
-
-## Assignments
-
-You must be logged into myBeckett to view the assignment spec. Sync your browswer with your LBU account.
-
-[Assignment Specification](https://leedsbeckett-my.sharepoint.com/:b:/g/personal/d_mullier_leedsbeckett_ac_uk/IQAfMN9DgVEdQJIvbNKtkIhCAe4herw6o4nj_Iun4tXZeNU?e=JiytOR)
-
-**See The Assignment Specification for assignment dates**. They are not repeated here becuase software engineers do not repeat things as this leads to bugs.
-### [Useful Links for the Assignments](https://github.com/LeedsBeckettUniversityASE/ASEresources/blob/main/UsefulLinks.md).
-These links are likely to be updated as more information is added, so check reqularly.
 ## Assignment 1: AI Programming 3D Star Chart
 See the assignment spec for details. You are expected to implement a 3D star chart using AI programming techniques. The star chart should allow users to visualise stars in a three-dimensional space, with features such as zooming, rotating and filtering based on star properties.
 
