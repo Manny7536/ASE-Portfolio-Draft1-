@@ -209,7 +209,58 @@ classDiagram
     StarNavigator --> StarCollection
     StarSearch --> StarCollection
 ```
+### 7. Feature branches and pull requests
 
+Each feature branch contains one commit per sub-facility, so that every new capability has its own documented commit and its own entry in `AI_programming_log.md`. The table below lists the sub-facilities for each branch, followed by the pull request to `main`.
+
+#### Feature 1 — Star Chart (`feature1-create-star-chart`)
+
+| Sub-facility | Description |
+|---|---|
+| `Star` class | Immutable model of one catalogue row, with validation, light-year conversion, and `DisplayName` generation. |
+| Catalogue name generation | Proper → Bayer+Con → Flam+Con → Gl → HD → HIP → "Star {Id}" precedence for stars without proper names. |
+| `StarCollection` class | Loads one or more CSV files into one read-only collection, tracking `SkippedRows` and `DuplicateRows`. |
+| Unit tests | xUnit tests for `Star` validation and `StarCollection` loading. |
+
+**Pull request:** "Feature 1 Star Chart"
+
+#### Feature 2 — Visualising the Star Chart (`feature2-visualising-star-chart`)
+
+| Sub-facility | Description |
+|---|---|
+| 3D star rendering | Stars drawn as small octahedra in the `Viewport3D`. |
+| Spectral-class colouring | Stars grouped and coloured by spectral class (O, B, A, F, G, K, M, white dwarf, unknown). |
+| Star labels | Pooled text labels for the nearest named stars, with an on/off toggle. |
+| "Only named stars" filter | Toggle that rebuilds the model showing only stars with a proper name, with a drawn-star count. |
+| Camera controls | Orbit (left drag), pan (right drag), zoom (wheel), keyboard arrows/WASD/QE, Home to reset. |
+
+**Pull request:** Visualising the Star Chart
+
+#### Feature 3 — 3D Movement (`feature3-3d_movement`)
+
+| Sub-facility | Description |
+|---|---|
+| Initial flight to Sol | Animated camera flight towards the initial star system on startup. |
+| Dust animation | 500 drifting specks in a wrapped cube around the camera, with motion streaks and edge fading. |
+| Nearest-stars list | Panel listing the nearest stars to the current star, with distance (ly), bearing (°), and path (°). |
+| Click-to-travel | Clicking a star in the list or the 3D view animates the camera to it and updates the nearest-stars list. |
+| Navigation values | Distance in light years, bearing in degrees, and path in degrees shown for each nearby star. |
+
+**Pull request:** "Feature 3 3D movement"
+
+#### Feature 4 — Additional Facilities (`feature4-additional-facilities`)
+
+| Sub-facility | Description |
+|---|---|
+| Search box | Ranked search by display name, proper name, Bayer with constellation, Gliese, HD and HIP. Suggestions appear in a scrollable list; Down and Up move through them, Enter or a click selects, and Escape clears the box. |
+| Search navigation | Selecting a result flies the camera to that star, makes it the current star on arrival, and rebuilds the nearest-stars list. |
+| Star selection | Screen-space picking of a star in the 3D view, marked with a gold selection ring. |
+| Selected-star bar | Bottom bar showing the distance, bearing and path from the current star to the selected star, plus an info card with spectral class, apparent magnitude and luminosity. |
+| Compass overlay | Ring with an arrow and "N" showing the screen direction of the north celestial pole, updated as the camera moves. |
+| Interface redesign | Header bar with the current star name and search box, opaque Display and nearest-stars panels, a spectral legend above the bottom bar, and the window title "3D StarChart Explorer". |
+| Error handling | Unhandled exceptions and search-handler errors written to `crash-log.txt` beside the executable. |
+
+**Pull request:** "Feature 4 Additional Facilities"
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
