@@ -13,6 +13,10 @@
 
 ## Assignment 1: AI Programming 3D Star Chart
 
+### 1. Project overview
+
+**3D StarChart Explorer** is a WPF (.NET 10) 3D star chart and space simulation built from real HYG catalogue data. It loads real star data, generates catalogue display names for unnamed stars, renders stars in 3D in their spectral-class colours, and provides navigation, search, selection, labelling, a compass, dust motion, and smooth camera flights between stars.
+
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
