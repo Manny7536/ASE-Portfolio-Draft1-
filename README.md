@@ -27,7 +27,7 @@
 
 ### 3. AI system choice and rationale
 
-I used **GitHub Copilot (model GPT-5.6 Luna)** as my primary AI programming assistant inside Visual Studio for code generation and implementation, **ChatGPT (model GPT-6 by OpenAI)** for the astronomy domain-expert research recorded in `AI_domainExpert_log.md`.
+I used **GitHub Copilot (model GPT-5.6 Luna)** as my primary AI programming assistant inside Visual Studio for code generation and implementation, and **ChatGPT (model GPT-6 by OpenAI)** for the astronomy domain-expert research recorded in `AI_domainExpert_log.md`.
 
 **Why GitHub Copilot:**
 - Inline completions from design comments written directly in the source file, so generated code arrives in context.
