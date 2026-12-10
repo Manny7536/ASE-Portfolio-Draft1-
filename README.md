@@ -123,6 +123,93 @@ dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/Sta
 | **CompassOverlay** | Compass showing the screen direction of +Z (north celestial pole). |
 | **StarDust** | Wrapped cube of drifting dust specks with motion streaks and edge fading. |
 
+```mermaid
+classDiagram
+    class MainWindow {
+        -StarCollection _starCollection
+        -Star _currentStar
+        -CameraController _cameraController
+        -StarLabelOverlay _starLabelOverlay
+        -CompassOverlay _compassOverlay
+        -StarSelection _starSelection
+        -StarDust _starDust
+    }
+    class StarCollection {
+        +IReadOnlyList~Star~ Stars
+        +int SkippedRows
+        +int DuplicateRows
+        +Load(params string[]) StarCollection
+        +LoadDefaultFiles() StarCollection
+    }
+    class Star {
+        +int Id
+        +string? Proper
+        +double X
+        +double Y
+        +double Z
+        +double? Dist
+        +double? DistanceLightYears
+        +string DisplayName
+    }
+    class StarSceneBuilder {
+        +Build(StarCollection, bool, out int) Model3DGroup
+    }
+    class StarNavigator {
+        +GetNearest(StarCollection, Star, int) IReadOnlyList~StarNavigationResult~
+        +Describe(Star, Star) StarNavigationResult
+    }
+    class StarSearch {
+        +Search(StarCollection, string, int) IReadOnlyList~StarSearchResult~
+    }
+    class StarProjector {
+        +TryProject(Point3D, out Point, out double) bool
+        +IsInside(Point) bool
+    }
+    class StarLabelOverlay {
+        +bool IsVisible
+        +Update()
+    }
+    class StarSelection {
+        +Star? Selected
+        +bool OnlyNamed
+        +TryPick(Point) Star?
+        +Select(Star?)
+        +Clear()
+        +Update()
+    }
+    class CameraController {
+        +bool IsFlying
+        +event EventHandler FlightCompleted
+        +FlyTo(Point3D, double, TimeSpan)
+    }
+    class CompassOverlay {
+        +Update()
+    }
+    class StarDust {
+        +Model3D Model
+        +bool IsEnabled
+        +Update(Point3D, double)
+    }
+
+    MainWindow --> StarCollection
+    MainWindow --> CameraController
+    MainWindow --> StarLabelOverlay
+    MainWindow --> CompassOverlay
+    MainWindow --> StarSelection
+    MainWindow --> StarDust
+    MainWindow --> StarSceneBuilder
+    MainWindow --> StarSearch
+    MainWindow --> StarNavigator
+    StarCollection "1" --> "*" Star
+    StarLabelOverlay --> StarProjector
+    StarLabelOverlay --> StarCollection
+    StarSelection --> StarProjector
+    StarSelection --> StarCollection
+    StarSceneBuilder --> StarCollection
+    StarNavigator --> StarCollection
+    StarSearch --> StarCollection
+```
+
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
