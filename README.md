@@ -104,6 +104,8 @@ dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/Sta
 - **Dust animation** of 500 specks in a wrapped cube around the camera, with motion streaks proportional to relative velocity and edge fading.
 - **Error handling**: unhandled exceptions and errors in the search handlers are written to `crash-log.txt` beside the executable.
 
+---
+
 ### 6. Class Structure
 
 | Class | Responsibility |
@@ -122,6 +124,8 @@ dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/Sta
 | **CameraController** | Orbit camera, mouse/keyboard input, smooth `FlyTo`, and `FlightCompleted`. |
 | **CompassOverlay** | Compass showing the screen direction of +Z (north celestial pole). |
 | **StarDust** | Wrapped cube of drifting dust specks with motion streaks and edge fading. |
+
+---
 
 ```mermaid
 classDiagram
@@ -209,6 +213,8 @@ classDiagram
     StarNavigator --> StarCollection
     StarSearch --> StarCollection
 ```
+---
+
 ### 7. Feature branches and pull requests
 
 Each feature branch contains one commit per sub-facility, so that every new capability has its own documented commit and its own entry in `AI_programming_log.md`. The table below lists the sub-facilities for each branch, followed by the pull request to `main`.
@@ -224,6 +230,8 @@ Each feature branch contains one commit per sub-facility, so that every new capa
 
 **Pull request:** "Feature 1 Star Chart"
 
+---
+
 #### Feature 2 — Visualising the Star Chart (`feature2-visualising-star-chart`)
 
 | Sub-facility | Description |
@@ -236,6 +244,8 @@ Each feature branch contains one commit per sub-facility, so that every new capa
 
 **Pull request:** Visualising the Star Chart
 
+---
+
 #### Feature 3 — 3D Movement (`feature3-3d_movement`)
 
 | Sub-facility | Description |
@@ -247,6 +257,8 @@ Each feature branch contains one commit per sub-facility, so that every new capa
 | Navigation values | Distance in light years, bearing in degrees, and path in degrees shown for each nearby star. |
 
 **Pull request:** "Feature 3 3D movement"
+
+---
 
 #### Feature 4 — Additional Facilities (`feature4-additional-facilities`)
 
@@ -261,6 +273,21 @@ Each feature branch contains one commit per sub-facility, so that every new capa
 | Error handling | Unhandled exceptions and search-handler errors written to `crash-log.txt` beside the executable. |
 
 **Pull request:** "Feature 4 Additional Facilities"
+
+---
+
+## 8. Acknowledgements and References
+
+### AI Tools Used
+
+- **GitHub Copilot** (model GPT-5.6 Luna) — code generation, reviewed and critiqued in `AI_programming_log.md`.
+- **ChatGPT** (model GPT-6) — astronomy domain research, recorded in `AI_domainExpert_log.md`.
+
+### Data
+
+- **HYG Database** (HYG-style star catalogue) — `bigstarchart.csv`, `starchart.csv`.
+
+---
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
