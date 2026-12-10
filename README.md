@@ -104,6 +104,26 @@ dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/Sta
 - **Dust animation** of 500 specks in a wrapped cube around the camera, with motion streaks proportional to relative velocity and edge fading.
 - **Error handling**: unhandled exceptions and errors in the search handlers are written to `crash-log.txt` beside the executable.
 
+### 6. Class Structure
+
+| Class | Responsibility |
+|---|---|
+| **App** | Application entry point; global crash logging to `crash-log.txt`. |
+| **MainWindow** | UI composition and wiring of the viewport, panels, overlays, and controllers. |
+| **Star** | Immutable model of one catalogue row. Validates values, computes `DistanceLightYears`, and generates `DisplayName`. |
+| **StarCollection** | Loads one or more CSV files into one read-only collection. Tracks `SkippedRows` and `DuplicateRows`. |
+| **StarSceneBuilder** | Builds the 3D mesh grouped by spectral colour, with an optional "only named" filter. |
+| **StarNavigator / StarNavigationResult** | Computes nearest stars and distance/bearing/path values. |
+| **StarSearch / StarSearchResult** | Ranked search by name and catalogue identifiers. |
+| **SelectedStarInfo** | Values shown in the bottom bar for a selected star. |
+| **StarProjector** | 3D → 2D projection snapshot for a camera and canvas size. |
+| **StarLabelOverlay** | Pooled text labels for the nearest named stars. |
+| **StarSelection** | Screen-space hit-testing, selection ring, and `OnlyNamed` filter. |
+| **CameraController** | Orbit camera, mouse/keyboard input, smooth `FlyTo`, and `FlightCompleted`. |
+| **CompassOverlay** | Compass showing the screen direction of +Z (north celestial pole). |
+| **StarDust** | Wrapped cube of drifting dust specks with motion streaks and edge fading. |
+
+
 ## Assignment 2: BOOSE Programming Language interpreter
 
 This section will be updated before the Component 2 deadline, once the BOOSE interpreter is completed.
