@@ -77,7 +77,7 @@ dotnet test 01Assignment1_AIprogramming_3DstarChart/StarChart3D.slnx
 # Run the application
 dotnet run --project 01Assignment1_AIprogramming_3DstarChart/StarChart3D/src/StarChart3D.csproj
 ```
-## What the Application Does
+### 5. What the Application Does
 
 - **Loads real star data**: 2000 stars from `bigstarchart.csv`, merged with `starchart.csv` into one collection of 2411 stars. 88 duplicate IDs are skipped, and the first file wins.
 - **Generates catalogue display names** for stars without proper names, using the precedence: Proper, Bayer with constellation, Flamsteed with constellation, Gliese, HD, HIP, then `Star {Id}`.
