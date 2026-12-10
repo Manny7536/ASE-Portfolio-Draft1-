@@ -42,11 +42,11 @@ I treated the Github Copilot AI as a code  generator. For each sub-facility I wr
 ### 4. Environment setup
 
 **Operating system and IDE**
-- Windows
-- Visual Studio (WPF workload installed)
+- Windows 11 
+- Visual Studio 18.11.0 (WPF workload installed)
 
 **.NET**
-- .NET SDK 10 (`net10.0-windows` target)
+- .NET SDK 10.0.402 (`net10.0-windows` target)
 - Nullable reference types and implicit usings enabled
 
 **AI tooling**
