@@ -16,4 +16,6 @@
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
+This section will be updated before the Component 2 deadline, once the BOOSE interpreter is completed.
+
 
