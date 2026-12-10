@@ -17,6 +17,14 @@
 
 **3D StarChart Explorer** is a WPF (.NET 10) 3D star chart and space simulation built from real HYG catalogue data. It loads real star data, generates catalogue display names for unnamed stars, renders stars in 3D in their spectral-class colours, and provides navigation, search, selection, labelling, a compass, dust motion, and smooth camera flights between stars.
 
+### 2. Links
+
+| Item | Link |
+|---|---|
+| **YouTube demo (Assignment 1)** | [Add after recording] |
+| **GitHub repository** | https://github.com/2026ASE/2026aseassignment-aseportfolio-manny7536.git |
+| **Google Demo Form** | Submitted on [date] — receipt confirmed |
+
 
 ## Assignment 2: BOOSE Programming Language interpreter
 
