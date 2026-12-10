@@ -26,22 +26,5 @@ You must explain your code in your demo or you will be asked to do it again/a li
 
 Edit the YouTube Links above, the part in the square brackets is the text you see and doesn't need to change. Put the url of your demo inside the round brackets and check it clicks through to your demo.
 
-# Submitting Assignments
-This applies to **both** assignments.
-
-**You MUST do all of these steps or you will lose marks**. All details are in the **Assignment Specification**.
-
-Apologies if this all seems a bit patronising but every year I get a handful who take longer to process than everyone else combined because they don't read instructions.
-### All code must be part of the Classroom50 Classroom, using the this template repo. You should not commit after the deadline.
-### You must provide a YouTube Demo that is uploaded as public but unlistable and the link must be provided in this README.md file above (edit the link). 
-The demo should showcase the functionality of your assignments and demonstrate your understanding of the code. You must use a microphone and explain your code. 
-See Assignment Specification and [YouTube demo software document](https://github.com/LeedsBeckettUniversityASE/ASEresources/blob/main/Recording_A_YouTube_Demo.md)
-### You MUST submit links to your video, repo and upload your source code directory to **myBeckett**, this is the official submission that records your hand in time, 
-If you do not do this on time it is officially not handed in/late.
-
-[University's Flexible Submission Policy](https://drive.google.com/file/d/108-9vWaaakjDZKFBI6SffSGaSzmYbNJk/view?usp=sharing)
-
-[University's Extenuating Circumstance Policy](https://www.leedsbeckett.ac.uk/student-information/exams-assessments-and-awards/mitigation-and-extenuating-circumstances/)
-
-**Module Leaders cannot give out extensions, so don't ask, instead click the above link**
+annot give out extensions, so don't ask, instead click the above link**
 
